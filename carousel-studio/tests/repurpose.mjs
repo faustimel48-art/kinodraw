@@ -207,8 +207,16 @@ async function demo(url) {
     assert.match(await part("Slide 2").getByLabel("Text").inputValue(), /\S/);
     await btn("Shorten").first().click(); await page.getByRole("alert").filter({ hasText: "Connect the AI in Settings" }).waitFor();
   });
+  await step("an idea from Hook & Ideas becomes a repurposing project and a reel", async () => {
+    await page.goto(`${url}/ideas/generate`); await btn("Generate Ideas").click(); const card = page.locator("article").first(); await card.waitFor(); const name = await card.getAttribute("aria-label");
+    await card.getByRole("button", { name: "Repurpose Content" }).click(); await page.waitForFunction((n) => document.querySelector("textarea")?.value?.includes(n), name);
+    await btn("Save for later").click(); await page.getByRole("heading", { name: "Nothing written yet" }).waitFor();
+    const it = (await all("hooklab")).find((i) => i.title === name); assert.ok(it.used); assert.equal(it.sent[0].to, "repurpose");
+    await page.goto(`${url}/reels/new?lab=${it.id}`); await page.getByText("in Hook & Ideas").waitFor(); assert.ok(await page.evaluate((h) => [...document.querySelectorAll("input,textarea")].some((e) => e.value === h), it.hook), "hook travels to the reel form");
+  });
   await step("phone width: no sideways scrolling, menu reaches every module", async () => {
     await page.setViewportSize({ width: 375, height: 740 });
+    const made = (await all("repurpose")).find((p) => p.variations.length); await page.goto(`${url}/repurpose/p/${made.id}`); await page.getByRole("tab").first().waitFor();
     const wide = async (n) => { const [a, b] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(a <= b, `${n}: ${a} > ${b}`); };
     await wide("project"); await shot("14-phone-project", true);
     await btn("Add to calendar").click(); await wide("calendar dialog"); await shot("15-phone-calendar"); await btn("Cancel").click();

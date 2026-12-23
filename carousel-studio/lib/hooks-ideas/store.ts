@@ -3,8 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { store } from "@/lib/platform";
 import { getBrand } from "@/lib/storage";
 import { api } from "@/lib/platform";
+import { DEFAULT_PILLARS } from "../strategy/data";
+import { loadPlanner, newContent, newEntry, newIdea, save, usePlanner } from "../strategy/store";
 import { uid } from "../types";
-import { COLLECTIONS, PILLARS } from "./options";
+import { toContent } from "./handoff";
+import { COLLECTIONS } from "./options";
 import type { Context, Request, Result } from "./tasks";
 import type { Chat, Collection, Item, Run, RunKind, Target, Theme } from "./types";
 
@@ -78,7 +81,23 @@ export const recentTopics = (runs: Run[], items: Item[]) =>
   [...new Set([...runs.map((r) => ({ t: r.topic, at: r.updatedAt })), ...items.filter((i) => i.used).map((i) => ({ t: i.topic, at: i.updatedAt }))]
     .filter((x) => x.t.trim()).sort((a, b) => b.at - a.at).map((x) => x.t.trim()))].slice(0, 10);
 
-export const loadPillars = async (): Promise<string[]> => PILLARS;
+const PILLARS = DEFAULT_PILLARS.map((p) => p.name);
+/** The pillars belong to the Content Strategy planner. */
+export async function loadPillars(): Promise<string[]> {
+  await loadPlanner();
+  const own = usePlanner.getState().pillars.map((p) => p.name).filter((n) => n.trim());
+  return own.length ? own : PILLARS;
+}
+/** Puts an item into the planner: on a day in the calendar, or without a date into its idea library. */
+export async function addToStrategy(i: Item, date: string) {
+  await loadPlanner();
+  const { phase, pillars } = usePlanner.getState();
+  if (phase === "error") throw new Error("The Content Strategy planner couldn’t be opened. Try again.");
+  const pillar = pillars.find((p) => p.name.toLowerCase() === i.pillar.toLowerCase());
+  const content = newContent({ ...toContent(i), ...(pillar && { pillarId: pillar.id }) });
+  if (date) await save("entries", newEntry(date, content)); else await save("ideas", newIdea(content));
+  await markSent(i.id, "strategy");
+}
 export function usePillars() {
   const [p, set] = useState<string[]>(PILLARS);
   useEffect(() => { loadPillars().then(set); }, []);
@@ -93,7 +112,7 @@ export async function runTask(input: Input, over: Partial<Pick<Context, "tone" |
   const known = [...lib.items, ...runs.slice(0, 5).flatMap((r) => r.items)];
   const avoid = input.task === "ideas" ? known.filter((i) => i.kind === "idea").map((i) => i.title) : input.task === "hooks" ? known.map((i) => i.hook) : [];
   const context: Context = {
-    tone: brand.tone, language: brand.language, cta: cut(brand.cta === "Custom CTA" && brand.customCta ? brand.customCta : brand.cta), voice: brand.voice ?? "",
+    tone: brand.tone, language: brand.language, cta: cut(brand.cta === "Custom CTA" && brand.customCta ? brand.customCta : brand.cta), voice: brand.voice ?? "", positioning: brand.positioning,
     pillars: pillars.map(cut).slice(0, 20), themes: lib.themes.slice(0, 20).map((t) => ({ text: cut(t.text), source: cut(t.source) })),
     avoid: [...new Set(avoid.map(cut))].slice(0, 60), ...over,
   };

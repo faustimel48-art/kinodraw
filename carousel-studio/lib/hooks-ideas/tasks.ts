@@ -9,7 +9,7 @@ import type { Item } from "./types";
 const s = z.string().trim().max(300);
 const long = z.string().trim().max(3000);
 const Context = z.object({
-  tone: s, language: z.enum(["de", "en"]), cta: s, voice: long,
+  tone: s, language: z.enum(["de", "en"]), cta: s, voice: long, positioning: long,
   pillars: z.array(s).max(20),
   themes: z.array(z.object({ text: s, source: s })).max(20),
   avoid: z.array(s).max(60),
@@ -77,7 +77,7 @@ const list = (a: string[]) => a.map((x) => `- ${x}`).join("\n");
 
 function contextText(c: Context) {
   return `Language of all text the audience reads or you say to the user: ${lang(c.language)}
-Tone: ${c.tone}
+Tone: ${c.tone}${c.positioning ? `\nHow she positions Bylunalistudio: ${c.positioning}` : ""}
 Her usual call to action: ${c.cta}${c.voice ? `\nHer own notes on her brand voice, which win over the general style above:\n<voice>\n${c.voice}\n</voice>` : ""}${
     c.themes.length ? `\nThemes she noted herself:\n${list(c.themes.map((t) => `${t.text}${t.source ? ` (her source: ${t.source})` : ""}`))}` : ""}`;
 }

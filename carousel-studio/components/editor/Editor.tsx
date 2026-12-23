@@ -7,7 +7,7 @@ import { duplicateEl, edit, flush, openEditor, patchEl, redo, removeEl, select, 
 import { fontsReady } from "@/lib/fonts";
 import { STATUSES } from "@/lib/options";
 import { getBrand, getProject } from "@/lib/storage";
-import { followStatus, strategyUrl } from "@/lib/strategy/handoff";
+import { followStatus, sourceWords, strategyUrl } from "@/lib/strategy/handoff";
 import type { El, Status } from "@/lib/types";
 import { CaptionView } from "./CaptionView";
 import { ExportDialog, PreviewDialog } from "./Dialogs";
@@ -100,7 +100,7 @@ function Workspace() {
         <button className="btn btn-icon max-md:order-1" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}><Undo2 size={18} /></button>
         <button className="btn btn-icon max-md:order-1" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}><Redo2 size={18} /></button>
         <select className="field !w-32 max-md:!w-0 max-md:flex-1 max-md:!px-1.5 max-md:order-1 max-md:!py-1.5" aria-label="Status" value={p.status} onChange={(e) => { const status = e.target.value as Status; edit((x) => ({ ...x, status })); followStatus({ ...p, status }); }}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-        {p.source && <Link href={strategyUrl(p.source)} className="btn max-md:btn-icon" aria-label="Edit Strategy" title="Edit Strategy"><CalendarDays size={16} /><span className="max-xl:hidden">Edit Strategy</span></Link>}
+        {p.source && <Link href={strategyUrl(p.source)} className="btn max-md:btn-icon" aria-label={sourceWords(p.source).edit} title={sourceWords(p.source).edit}><CalendarDays size={16} /><span className="max-xl:hidden">{sourceWords(p.source).edit}</span></Link>}
         <button className="btn max-md:btn-icon" aria-label="Preview" onClick={() => setDialog("preview")}><Play size={16} /><span className="max-md:hidden">Preview</span></button>
         <button className="btn btn-main" onClick={() => setDialog("export")}><Download size={16} />Export</button>
       </header>

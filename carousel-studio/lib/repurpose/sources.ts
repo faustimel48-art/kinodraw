@@ -1,6 +1,5 @@
 import { store } from "@/lib/platform";
 import type { Reel } from "../reel/types";
-import { ideaText } from "../hooks-ideas/handoff";
 import type { Item } from "../hooks-ideas/types";
 import { copyOf } from "../templates";
 import { plain, overlayPlain } from "../reel/text";
@@ -31,7 +30,7 @@ const fromEntry = (e: Entry): Loaded => ({
 });
 const fromIdea = (i: Item): Loaded => ({
   title: i.title, goal: GOALS.includes(i.goal) ? i.goal : undefined,
-  source: { kind: "project", name: i.title, href: "/ideas/library", text: lines(i.hook !== i.title && i.hook, ideaText(i)) },
+  source: { kind: "project", name: i.title, href: "/ideas/library", text: lines(i.hook !== i.title && i.hook, i.title === i.hook ? i.topic || i.title : i.title, i.description, i.notes && `Notes: ${i.notes}`) },
   brief: { topic: (i.topic || i.title).slice(0, 500), language: i.language, cta: i.cta.slice(0, 300), ...(i.audience.length && { audience: i.audience.slice(0, 12) }), ...(i.tone && { tone: i.tone }) },
 });
 export function fromStrategy(s: Strategy, week = -1): Loaded {

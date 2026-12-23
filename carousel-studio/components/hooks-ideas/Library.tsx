@@ -30,7 +30,8 @@ export function IdeaLibrary() {
   if (error) return <Frame title="Your library"><LoadError retry={reload} /></Frame>;
   if (!lib) return <Frame title="Your library"><Loading /></Frame>;
   const show = get("show") || "all", c = lib.collections.find((x) => x.id === get("c")), needle = q.trim().toLowerCase();
-  const list = lib.items.filter((i) =>
+  const one = get("item");
+  const list = lib.items.filter((i) => (!one || i.id === one) &&
     (show === "all" || (show === "fav" ? i.fav : show === "used" ? i.used : show === "unused" ? !i.used : i.kind === show)) && (!c || i.collections.includes(c.id)) &&
     (["topic", "format", "goal", "pillar"] as const).every((k) => !get(k) || i[k] === get(k)) &&
     `${i.title} ${i.hook} ${i.description} ${i.topic} ${i.notes} ${i.cta} ${i.pillar} ${i.angle ?? ""} ${i.hookCategory ?? ""}`.toLowerCase().includes(needle));
@@ -40,7 +41,7 @@ export function IdeaLibrary() {
       <option value="">{`Any ${label}`}</option>{options.map((o) => <option key={o} value={o}>{o.length > 60 ? `${o.slice(0, 60)}…` : o}</option>)}
     </select>
   );
-  const filtered = needle || show !== "all" || c || ["topic", "format", "goal", "pillar"].some(get);
+  const filtered = one || needle || show !== "all" || c || ["topic", "format", "goal", "pillar"].some(get);
   return (
     <Frame title="Your library" action={<div className="flex gap-2">{write}<Link href="/ideas/generate" className="btn btn-main">Generate Ideas</Link></div>}>
       <div className="flex flex-wrap gap-2 mb-4">
@@ -66,6 +67,7 @@ export function IdeaLibrary() {
           {c && <div className="flex items-center gap-1 mb-4"><h2 className="text-2xl mr-2">{c.name}</h2>
             <button className="btn btn-icon" aria-label={`Rename ${c.name}`} title="Rename" onClick={() => setEdit(c)}><Pencil size={16} /></button>
             <button className="btn btn-icon" aria-label={`Delete ${c.name}`} title="Delete collection" onClick={() => setDel(c)}><Trash2 size={16} /></button></div>}
+          {one && list.length > 0 && <button className="btn mb-4" onClick={() => set({ item: "" })}>Show the whole library</button>}
           {list.length ? <ItemList items={list} lib={lib} reload={reload} />
             : !lib.items.length ? <div><p className="mb-4 max-w-[52ch]">Nothing saved yet. Generate a few ideas and keep the ones that make you want to start right away.</p><Link href="/ideas/generate" className="btn btn-main">Generate Ideas</Link></div>
             : c && !needle && !lib.items.some((i) => i.collections.includes(c.id)) ? <p className="text-soft">This collection is empty. Open the pencil on any idea to put it in here.</p>

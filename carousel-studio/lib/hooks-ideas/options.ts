@@ -1,7 +1,6 @@
 export const AUDIENCES = ["Beauty Studio Owners", "PMU Artists", "Lash & Brow Artists", "Nail Studios", "Cosmetic Studios"];
 export const GOALS = ["Reach", "Engagement", "Education", "Trust", "Authority", "Leads", "Sales"];
 export const FORMATS = ["Carousel", "Reel", "Story", "Static post", "Educational post", "Personal brand content"];
-export const PILLARS = ["Website Design", "Social Media Strategy", "Branding", "Client Acquisition", "Beauty Business Tips", "Behind the Scenes"];
 export const EMOTIONS = ["Curiosity", "Feeling caught", "Relief", "Pride", "Surprise", "Motivation", "Trust"];
 export const HOOK_CATEGORIES: { id: string; label: string; hint: string }[] = [
   { id: "Curiosity", label: "Curiosity hooks", hint: "opens a gap that the content really closes" },

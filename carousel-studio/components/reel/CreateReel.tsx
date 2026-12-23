@@ -8,7 +8,7 @@ import { store } from "@/lib/platform";
 import { CATEGORIES, FORMATS, LENGTHS, REEL_AUDIENCES, REEL_GOALS, REEL_TEMPLATES } from "@/lib/reel/options";
 import { createReel, runAi } from "@/lib/reel/store";
 import type { Format, Idea, ReelBrief, SavedHook } from "@/lib/reel/types";
-import { loadHandoff, sourceFrom, strategyUrl, toReelBrief, type Handoff } from "@/lib/strategy/handoff";
+import { loadHandoff, sourceFrom, sourceWords, strategyUrl, toReelBrief, type Handoff } from "@/lib/strategy/handoff";
 import type { BrandKit, Lang } from "@/lib/types";
 import { Select, toast } from "../ui";
 import { AiButton, asOptions, Chips, useBusy } from "./parts";
@@ -31,7 +31,7 @@ export function CreateReel() {
     (async () => {
       if (type && id) {
         const h = await loadHandoff({ type, id }).catch(() => null);
-        if (!h) toast("That strategy entry no longer exists. You can still start from scratch.", true);
+        if (!h) toast("That idea no longer exists. You can still start from scratch.", true);
         setHandoff(h);
         return h ? toReelBrief(h) : {};
       }
@@ -77,7 +77,7 @@ function Form({ brand, from, handoff, example }: { brand: BrandKit; from: Partia
   return (
     <form onSubmit={(e) => { e.preventDefault(); go(true); }} className="max-w-[940px]">
       <h1 className={`text-4xl ${handoff ? "mb-3" : "mb-8"}`}>What is this reel about?</h1>
-      {handoff && <p className="mb-8 text-soft">Briefing taken from “{handoff.content.title}” in your content strategy. <Link href={strategyUrl(handoff.source)} className="underline underline-offset-4 text-mocha">Edit Strategy</Link></p>}
+      {handoff && <p className="mb-8 text-soft">Briefing taken from “{handoff.content.title}” in {sourceWords(handoff.source).place}. <Link href={strategyUrl(handoff.source)} className="underline underline-offset-4 text-mocha">{sourceWords(handoff.source).edit}</Link></p>}
       <fieldset disabled={!!busy} className="grid gap-8">
         <label className="block">
           <span className="label">Topic</span>

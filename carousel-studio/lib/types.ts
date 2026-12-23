@@ -109,7 +109,7 @@ export interface Brief {
 }
 
 /** The calendar entry or idea something was made from. */
-export interface Source { type: "entry" | "idea"; id: string }
+export interface Source { type: "entry" | "idea" | "lab"; id: string }
 
 export interface Project {
   id: string;

@@ -30,6 +30,7 @@ async function phone(where) {
     if (p.startsWith("You repurpose content")) return repurposeAnswer(p);
     const post = (i) => ({ title: `Beitrag ${i}`, topic: `Thema ${i}`, pillar: i % 2 ? "Expertise" : "Education", format: "Carousel", hook: `Hook ${i}`, keyMessage: "Kern", goal: "Trust", cta: "Save this post", purpose: "Zweck" });
     if (/Write a content strategy/.test(p)) return { title: "KI Plan", summary: "Kurz", weeks: Array.from({ length: 4 }, (_, w) => ({ theme: `Thema ${w}`, focus: "Fokus", posts: [0, 1, 2].map((i) => post(w * 3 + i)) })) };
+    if (/^[^]*Develop exactly 3 content ideas/.test(p)) return { ideas: [1, 2, 3].map((i) => ({ title: `Idee ${i}`, description: "D", topic: "T", audience: ["PMU Artists"], pillar: "Expertise", format: "Reel", goal: "Trust", hook: `Ideen-Hook ${i}`, cta: "C", angle: "Common mistakes" })) };
     if (/Her message:/.test(p)) return { reply: "KI Antwort", posts: [post(99)] };
     const n = +(p.match(/exactly (\d+) slides/)?.[1] ?? 0);
     return n ? { slides: Array.from({ length: n }, (_, i) => ({ kind: "value", headline: `Überschrift ${i + 1}`, body: `Text ${i + 1}` })), title: "KI Titel", caption: "Cap", altCaption: "Alt", cta: "C", hashtags: ["pmu"], keywords: ["k"], firstComment: "F" } : { headline: "Neuer Hook", body: "Neu" }; });
@@ -86,7 +87,7 @@ try {
       assert.match(prompts.at(-1), /JSON Schema/); await h("Add all 12 to calendar").tap(); await g.getByRole("link", { name: "See the calendar" }).waitFor(); await d.p.waitForTimeout(300);
       assert.equal(rows("entries").length, 12); assert.equal(rows("pillars").length, 6); assert.equal(rows("strategies")[0].title, "KI Plan");
       await g.getByRole("link", { name: "Assistant", exact: true }).tap(); await h("What should I post this week?").tap(); await g.getByText("KI Antwort").waitFor(); assert.match(prompts.at(-1), /KI Plan/); assert.match(prompts.at(-1), /Beitrag 3/);
-      await h("Create Carousel").tap(); await g.getByText("Briefing taken from “Beitrag 99”").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Opening hook/ }).inputValue(), "Hook 99");
+      await h("Create Carousel").tap(); await g.getByText("Briefing taken from “Beitrag 99”").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Hook/ }).inputValue(), "Hook 99");
       await d.p.close();
       const e = await phone(where); await e.f.locator("nav:visible").getByText("Strategy", { exact: true }).tap(); await e.f.getByRole("heading", { name: "KI Plan" }).waitFor(); await e.p.close();
     });
@@ -101,6 +102,13 @@ try {
       const [r] = rows(); assert.deepEqual(r.variations.map((v) => v.format), ["carousel", "reel"]); assert.equal(r.understanding.message, "KI Kernaussage");
       const n = saves.length; await h("Export").tap(); await g.getByRole("button", { name: "Download PDF" }).tap(); await g.getByText("PDF downloaded").waitFor(); assert.equal(saves.length, n + 1); assert.equal(saves[n].data.subarray(0, 4).toString(), "%PDF"); await g.getByRole("dialog").getByRole("button", { name: "Close" }).tap(); saves.length = n;
       await d.p.close();
+    });
+    await step(`${tag}: Hook & Ideas: Claude writes ideas, saving reaches the database, one opens in the studio`, async () => {
+      const d = await phone(where), g = d.f, h = (name) => g.getByRole("button", { name, exact: true });
+      await go(g, "Ideas"); await g.getByRole("link", { name: "Generate Ideas" }).first().tap(); await g.getByLabel("Number of ideas").selectOption("3"); await h("Generate Ideas").tap();
+      await g.getByText("Ideen-Hook 3").waitFor(); assert.match(prompts.at(-1), /content strategist/); await d.shot(`${tag}-9-ideas`);
+      await h("Create Carousel").first().tap(); await g.getByText("in Hook & Ideas").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Hook/ }).inputValue(), "Ideen-Hook 1"); await d.p.waitForTimeout(300);
+      assert.ok([...docs].some(([k, v]) => k.startsWith("hooklab/") && /Ideen-Hook 1/.test(v.json))); await d.p.close();
     });
     await step(`${tag}: photo`, async () => {
       await b("Images").tap(); const [fc] = await Promise.all([p.waitForEvent("filechooser"), b("Upload image").tap()]); await fc.setFiles(new URL("../public/bl-logo.png", import.meta.url).pathname);
