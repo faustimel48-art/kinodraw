@@ -43,6 +43,6 @@ export const DEFAULT_BRAND: BrandKit = {
   tone: "Direct",
   language: "de",
   logoOnCta: true,
-  voice: "",
   positioning: "Bylunalistudio is a premium, modern web design and social media service for beauty businesses: beauty and cosmetic studios, permanent make-up artists, lash and brow artists, nail studios. We make studios look as good online as they do in person, and turn attention into bookings. Our content builds awareness and trust, shows our expertise and brings inquiries for website and social media services.",
+  voice: "",
 };

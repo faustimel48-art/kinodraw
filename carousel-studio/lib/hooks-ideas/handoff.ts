@@ -18,6 +18,9 @@ export function toContent(i: Item): Partial<Content> {
   };
 }
 
+/** The idea in words, for modules whose briefing has one text field. */
+export const ideaText = (i: Item) => [i.title === i.hook ? i.topic || i.title : i.title, i.description, i.notes && `Notes: ${i.notes}`].filter(Boolean).join("\n");
+
 /** The briefing a studio's form is filled with. */
 export function toBriefing(i: Item): { content: Content; pillar: string; extra: Partial<Brief> } {
   const c = toContent(i), topic = [i.kind === "hook" ? i.topic || i.title : i.title, i.kind === "idea" && i.topic !== i.title && i.topic, i.notes].filter(Boolean).join("\n").slice(0, 1500);
