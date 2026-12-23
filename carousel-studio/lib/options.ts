@@ -1,7 +1,7 @@
 import type { BrandKit, Lang, Layout, SlideKind, Status } from "./types";
 
-export const AUDIENCES = ["Beauty Studio Owners", "PMU Artists", "Cosmetic Studios", "Lash & Brow Artists", "Beauty Entrepreneurs"];
-export const GOALS = ["Education", "Authority", "Engagement", "Lead Generation", "Problem Solving", "Brand Awareness"];
+export const AUDIENCES = ["Beauty Studio Owners", "PMU Artists", "Cosmetic Studios", "Lash & Brow Artists", "Nail Studios", "Beauty Entrepreneurs"];
+export const GOALS = ["Education", "Authority", "Engagement", "Lead Generation", "Problem Solving", "Brand Awareness", "Trust"];
 export const CONTENT_TYPES = [
   "Tips & Tricks", "Common Mistakes", "Step-by-Step Guide", "Problem & Solution", "Myths & Facts",
   "Educational", "Marketing Advice", "Website Advice", "Business Advice", "Before & After Concept",
@@ -43,4 +43,5 @@ export const DEFAULT_BRAND: BrandKit = {
   tone: "Direct",
   language: "de",
   logoOnCta: true,
+  positioning: "Bylunalistudio is a premium, modern web design and social media service for beauty businesses: beauty and cosmetic studios, permanent make-up artists, lash and brow artists, nail studios. We make studios look as good online as they do in person, and turn attention into bookings. Our content builds awareness and trust, shows our expertise and brings inquiries for website and social media services.",
 };

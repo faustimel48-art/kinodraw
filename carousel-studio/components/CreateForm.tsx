@@ -1,36 +1,46 @@
 "use client";
 import { LoaderCircle, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createProject } from "@/lib/create";
 import { api, errorText, useBrand, useStatus } from "@/lib/hooks";
 import { AUDIENCES, CONTENT_TYPES, CTAS, GOALS, LANGS, MAX_SLIDES, MIN_SLIDES, TONES } from "@/lib/options";
+import { loadHandoff, sourceFrom, strategyUrl, toBrief, type Handoff } from "@/lib/strategy/handoff";
 import { TEMPLATES } from "@/lib/templates";
 import type { Brief, BrandKit, Extras, Lang, SlideCopy } from "@/lib/types";
 import { TemplatePreview } from "./TemplatePreview";
 import { Select, toast } from "./ui";
 
 export function CreateForm() {
-  const brand = useBrand();
-  return brand ? <Form brand={brand} /> : null;
+  const brand = useBrand(), source = sourceFrom(useSearchParams());
+  const [handoff, setHandoff] = useState<Handoff | null | undefined>(source ? undefined : null);
+  const type = source?.type, id = source?.id;
+  useEffect(() => {
+    if (!type || !id) return setHandoff(null);
+    loadHandoff({ type, id }).catch(() => null).then((h) => { if (!h) toast("That strategy entry no longer exists. You can still start from scratch.", true); setHandoff(h); });
+  }, [type, id]);
+  return brand && handoff !== undefined ? <Form key={id} brand={brand} handoff={handoff} /> : null;
 }
 
-function Form({ brand }: { brand: BrandKit }) {
+function Form({ brand, handoff }: { brand: BrandKit; handoff: Handoff | null }) {
   const router = useRouter();
   const wanted = useSearchParams().get("template");
   const status = useStatus();
   const [busy, setBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [other, setOther] = useState("");
+  const given = handoff ? toBrief(handoff) : {};
+  const [other, setOther] = useState((given.audience ?? []).filter((a) => !AUDIENCES.includes(a)).join(", "));
   const [templateId, setTemplate] = useState(TEMPLATES.some((t) => t.id === wanted) ? wanted! : brand.templateId);
   const [b, setB] = useState<Brief>({
     topic: "", audience: AUDIENCES, goal: GOALS[0], contentType: CONTENT_TYPES[0], tone: brand.tone, slides: 8,
     cta: brand.cta, customCta: brand.customCta, language: brand.language,
+    ...given, ...(given.audience && { audience: given.audience.filter((a) => AUDIENCES.includes(a)) }),
   });
   const set = (p: Partial<Brief>) => setB((v) => ({ ...v, ...p }));
   // An unsent topic survives a reload, e.g. after switching apps on the phone.
-  useEffect(() => { try { const t = localStorage.getItem("draft-topic"); if (t) setB((v) => ({ ...v, topic: v.topic || t })); } catch { /* storage blocked */ } }, []);
-  useEffect(() => { try { localStorage.setItem("draft-topic", b.topic); } catch { /* storage blocked */ } }, [b.topic]);
+  useEffect(() => { if (handoff) return; try { const t = localStorage.getItem("draft-topic"); if (t) setB((v) => ({ ...v, topic: v.topic || t })); } catch { /* storage blocked */ } }, [handoff]);
+  useEffect(() => { if (handoff) return; try { localStorage.setItem("draft-topic", b.topic); } catch { /* storage blocked */ } }, [b.topic, handoff]);
   const audience = [...b.audience, ...other.split(",").map((s) => s.trim()).filter(Boolean)];
   const problem = b.topic.trim().length < 3 ? "Add a topic first." : !audience.length ? "Choose at least one audience." : b.cta === "Custom CTA" && !b.customCta?.trim() ? "Write your custom CTA." : "";
 
@@ -47,8 +57,8 @@ function Form({ brand }: { brand: BrandKit }) {
     const brief = { ...b, topic: b.topic.trim(), audience };
     try {
       const r = ai ? await api<{ demo: boolean; slides: SlideCopy[]; extras: Extras }>("/api/generate", brief) : null;
-      const p = await createProject(brief, brand, templateId, r);
-      try { localStorage.removeItem("draft-topic"); } catch { /* storage blocked */ }
+      const p = await createProject(brief, brand, templateId, r, handoff ? { source: handoff.source, caption: handoff.content.caption } : undefined);
+      if (!handoff) try { localStorage.removeItem("draft-topic"); } catch { /* storage blocked */ }
       router.push(`/projects/${p.id}`);
     } catch (e) {
       toast(errorText(e), true);
@@ -58,7 +68,8 @@ function Form({ brand }: { brand: BrandKit }) {
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); go(true); }} className="max-w-[940px]">
-      <h1 className="text-4xl mb-8">What is this carousel about?</h1>
+      <h1 className={`text-4xl ${handoff ? "mb-3" : "mb-8"}`}>What is this carousel about?</h1>
+      {handoff && <p className="mb-8 text-soft">Briefing taken from “{handoff.content.title}” in your content strategy. <Link href={strategyUrl(handoff.source)} className="underline underline-offset-4 text-mocha">Edit Strategy</Link></p>}
       <fieldset disabled={busy} className="grid gap-8">
         <label className="block">
           <span className="label">Topic</span>
@@ -66,6 +77,13 @@ function Form({ brand }: { brand: BrandKit }) {
             placeholder="Warum PMU-Studios Anfragen verlieren, obwohl ihre Arbeit top ist" />
           <span className="hint">The more specific, the better the hook. Add notes or your own opinion if you like.</span>
         </label>
+
+        {handoff && (
+          <div className="grid sm:grid-cols-2 gap-5">
+            <label className="block"><span className="label">Hook</span><textarea className="field" rows={2} maxLength={500} value={b.hook} onChange={(e) => set({ hook: e.target.value })} /><span className="hint">Becomes the headline of slide 1. Leave empty for a new one.</span></label>
+            <label className="block"><span className="label">Key message</span><textarea className="field" rows={2} maxLength={1000} value={b.keyMessage} onChange={(e) => set({ keyMessage: e.target.value })} /></label>
+          </div>
+        )}
 
         <div role="group" aria-label="Target audience">
           <span className="label">Target audience</span>

@@ -77,6 +77,7 @@ export default function Page() {
           <Select label="Default tone" value={b.tone} options={TONES} onChange={(tone) => set({ tone })} />
           <Select label="Default CTA" value={b.cta} options={CTAS} onChange={(cta) => set({ cta })} />
           {b.cta === "Custom CTA" && <label className="block"><span className="label">Custom CTA</span><input className="field" maxLength={300} value={b.customCta} onChange={(e) => set({ customCta: e.target.value })} /></label>}
+          <label className="block"><span className="label">Brand positioning</span><textarea className="field" rows={6} maxLength={3000} value={b.positioning} onChange={(e) => set({ positioning: e.target.value })} /><span className="hint">Who you are, for whom, and what you want to be known for. The Content Strategy planner uses it for every suggestion.</span></label>
           <Select label="Default language" value={b.language} options={LANGS} onChange={(l) => set({ language: l as Lang })} />
         </section>
       </div>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useProjects } from "@/lib/hooks";
 import { STATUSES } from "@/lib/options";
 import { saveProject } from "@/lib/storage";
+import { followStatus } from "@/lib/strategy/handoff";
 import type { Status } from "@/lib/types";
 import { ProjectActions } from "./ProjectActions";
 import { Strip } from "./SlideThumb";
@@ -41,7 +42,7 @@ export function Library() {
               {p.brief.topic !== p.name && <p className="text-soft line-clamp-1">{p.brief.topic}</p>}
               <p className="hint mt-1">{p.brief.contentType}, {p.slides.length} slides, created {new Date(p.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
             </div>
-            <select className="field !w-36" aria-label={`Status of ${p.name}`} value={p.status} onChange={async (e) => { await saveProject({ ...p, status: e.target.value as Status, updatedAt: Date.now() }); reload(); }}>
+            <select className="field !w-36" aria-label={`Status of ${p.name}`} value={p.status} onChange={async (e) => { const next = { ...p, status: e.target.value as Status, updatedAt: Date.now() }; await saveProject(next); await followStatus(next); reload(); }}>
               {STATUSES.map((s) => <option key={s}>{s}</option>)}
             </select>
             <ProjectActions p={p} onChange={reload} />

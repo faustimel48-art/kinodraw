@@ -5,13 +5,14 @@ import Brand from "../app/brand/page";
 import Dashboard from "../app/page";
 import Settings from "../app/settings/page";
 import Templates from "../app/templates/page";
+import Strategy from "../app/strategy/page";
 import { CreateForm } from "../components/CreateForm";
 import { Editor } from "../components/editor/Editor";
 import { Library } from "../components/Library";
 import { Shell } from "../components/Shell";
 import { usePathname } from "./shims/navigation";
 
-const PAGES: Record<string, React.ComponentType> = { "/": Dashboard, "/create": CreateForm, "/projects": Library, "/templates": Templates, "/brand": Brand, "/settings": Settings };
+const PAGES: Record<string, React.ComponentType> = { "/": Dashboard, "/create": CreateForm, "/strategy": Strategy, "/projects": Library, "/templates": Templates, "/brand": Brand, "/settings": Settings };
 
 function App() {
   const path = usePathname(), id = path.match(/^\/projects\/(.+)/)?.[1];

@@ -14,7 +14,7 @@ export const saveProject = async (p: Project) => { await store.put("projects", p
 export const deleteProject = async (id: string) => { await store.del("projects", id); };
 export async function duplicateProject(p: Project): Promise<Project> {
   const now = Date.now();
-  const copy: Project = { ...structuredClone(p), id: uid() + uid(), name: `${p.name} (copy)`, createdAt: now, updatedAt: now };
+  const copy: Project = { ...structuredClone(p), id: uid() + uid(), name: `${p.name} (copy)`, source: undefined, createdAt: now, updatedAt: now };
   await saveProject(copy);
   return copy;
 }
@@ -84,8 +84,10 @@ export function loadImage(src: string): Promise<HTMLImageElement | undefined> {
   return p;
 }
 
+const PLANNER = ["pillars", "strategies", "entries", "planideas"] as const;
 export async function exportBackup(): Promise<Blob> {
-  const data = { app: "bylunalistudio-carousel-studio", version: 1, projects: await store.getAll("projects"), assets: await store.getAll("assets"), brand: await getBrand() };
+  const data = { app: "bylunalistudio-carousel-studio", version: 1, projects: await store.getAll("projects"), assets: await store.getAll("assets"), brand: await getBrand(),
+    planner: { settings: await store.get("kv", "planner"), ...Object.fromEntries(await Promise.all(PLANNER.map(async (s) => [s, await store.getAll(s)]))) } };
   return new Blob([JSON.stringify(data)], { type: "application/json" });
 }
 
@@ -101,6 +103,11 @@ export async function importBackup(file: File): Promise<number> {
     const mine = await store.get<Project>("projects", p.id);
     if (!mine || mine.updatedAt < p.updatedAt) { await store.put("projects", p.id, p); n++; }
   }
+  for (const s of PLANNER) for (const x of (data.planner?.[s] ?? []) as { id: string; updatedAt: number }[]) {
+    const mine = await store.get<{ updatedAt: number }>(s, x.id);
+    if (!mine || mine.updatedAt < x.updatedAt) await store.put(s, x.id, x);
+  }
+  if (data.planner?.settings) await store.put("kv", "planner", data.planner.settings);
   if (data.brand) await store.put("kv", "brand", data.brand);
   return n;
 }

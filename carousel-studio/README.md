@@ -1,6 +1,6 @@
-# Bylunalistudio Carousel Studio
+# Bylunalistudio Creator OS
 
-Create Instagram carousels with AI, design them in a visual editor and export them as 1080 × 1350 px images.
+Plan your content, then create Instagram carousels with AI, design them in a visual editor and export them as 1080 × 1350 px images.
 A personal tool for one person: there are no accounts.
 
 ## Start
@@ -33,7 +33,7 @@ Import the repository into Vercel, set the **root directory** to `carousel-studi
 
 ## Where data is stored
 
-Projects, uploads and the Brand Kit are stored in the browser (IndexedDB), per device and per address. Settings has a backup
+Projects, content plans, uploads and the Brand Kit are stored in the browser (IndexedDB), per device and per address. Settings has a backup
 download and restore, which is also how you move to another computer.
 
 ## Code
@@ -48,11 +48,15 @@ download and restore, which is also how you move to another computer.
 | `lib/demo.ts` | Demo mode texts |
 | `lib/storage.ts` | Projects, uploads, backup |
 | `components/editor/` | The editor's interface |
+| `lib/strategy/tasks.ts` | What the planner's AI does: input, instructions and answer format, shared by website and phone |
+| `lib/strategy/store.ts` | Pillars, strategies, calendar entries and ideas |
+| `lib/strategy/handoff.ts` | Briefing from planner to studio, link and status back |
+| `components/strategy/` | The Content Strategy planner |
 
 ## Test
 
 `tests/e2e.mjs` walks through the whole app in demo mode. It needs Playwright with Chromium: `npm i --no-save playwright && npx playwright install chromium`,
-start the app without an API key, then `npm run test:e2e`.
+start the app without an API key, then `npm run test:e2e`. `npm run test:strategy` does the same for the planner.
 
 ## Phone app
 
