@@ -48,11 +48,13 @@ function Workspace() {
   const p = useEditor((s) => s.project!), saved = useEditor((s) => s.saved), selected = useEditor((s) => s.selected), index = useEditor((s) => s.index);
   const canUndo = useEditor((s) => s.past.length > 0), canRedo = useEditor((s) => s.future.length > 0);
   const [tab, setTab] = useState<Tab>("text");
+  const [open, setOpen] = useState(false); // phones: is the tool panel showing?
+  const [phone] = useState(() => matchMedia("(max-width: 767px)").matches);
   const [view, setView] = useState<"design" | "caption">("design");
   const [dialog, setDialog] = useState<"export" | "preview" | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const type = p.slides[index].els.find((e) => e.id === selected)?.type;
-  useEffect(() => { if (type) setTab(TAB_OF[type]); }, [type, selected]);
+  useEffect(() => { if (type) { setTab(TAB_OF[type]); setOpen(true); } }, [type, selected]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -81,41 +83,42 @@ function Workspace() {
   }
 
   return (
-    <div className="h-screen flex flex-col">
-      <header className="flex items-center gap-3 border-b border-line px-4 h-15 shrink-0">
+    <div className="h-dvh flex flex-col">
+      <header className="flex max-md:flex-wrap items-center gap-x-1 gap-y-1 md:gap-3 border-b border-line px-2 md:px-4 max-md:py-1.5 md:h-15 shrink-0">
         <Link href="/projects" className="btn btn-icon" aria-label="Back to My Projects" title="Back to My Projects"><ArrowLeft size={19} /></Link>
         <input aria-label="Project name" value={p.name} maxLength={120} onChange={(e) => edit((x) => ({ ...x, name: e.target.value }), "name")}
-          className="font-serif font-semibold text-lg bg-transparent rounded px-2 py-1 min-w-0 flex-1 max-w-[420px] hover:bg-cream" />
-        <span className={`text-[13px] whitespace-nowrap ${saved === "error" ? "text-roseink font-semibold" : "text-soft"}`} aria-live="polite">{saved === "saved" ? "Saved" : saved === "saving" ? "Saving" : "Not saved: browser storage is full"}</span>
-        {p.demo && <span className="text-[13px] rounded bg-blush px-2 py-1 whitespace-nowrap">Demo text</span>}
-        <div className="mx-auto flex rounded-lg bg-cream p-1" role="group" aria-label="View">
+          className="font-serif font-semibold text-lg bg-transparent rounded px-2 py-1 min-w-0 flex-1 md:max-w-[420px] hover:bg-cream" />
+        <span className={`${saved === "error" ? "" : "max-md:hidden"} text-[13px] whitespace-nowrap ${saved === "error" ? "text-roseink font-semibold" : "text-soft"}`} aria-live="polite">{saved === "saved" ? "Saved" : saved === "saving" ? "Saving" : "Not saved: browser storage is full"}</span>
+        {p.demo && <span className="text-[13px] max-md:hidden rounded bg-blush px-2 py-1 whitespace-nowrap">Demo text</span>}
+        <span className="md:hidden order-1 basis-full h-0" />
+        <div className="max-md:order-1 md:mx-auto flex rounded-lg bg-cream p-1" role="group" aria-label="View">
           {(["design", "caption"] as const).map((v) => (
-            <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className="px-4 py-1 rounded-md text-sm font-semibold aria-pressed:bg-white aria-pressed:shadow-sm">{v === "design" ? "Slides" : "Caption"}</button>
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className="px-2 md:px-4 py-1 rounded-md text-sm font-semibold aria-pressed:bg-white aria-pressed:shadow-sm">{v === "design" ? "Slides" : "Caption"}</button>
           ))}
         </div>
-        <button className="btn btn-icon" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}><Undo2 size={18} /></button>
-        <button className="btn btn-icon" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}><Redo2 size={18} /></button>
-        <select className="field !w-34" aria-label="Status" value={p.status} onChange={(e) => edit((x) => ({ ...x, status: e.target.value as Status }))}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-        <button className="btn" onClick={() => setDialog("preview")}><Play size={16} />Preview</button>
+        <button className="btn btn-icon max-md:order-1" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}><Undo2 size={18} /></button>
+        <button className="btn btn-icon max-md:order-1" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}><Redo2 size={18} /></button>
+        <select className="field !w-32 max-md:!w-0 max-md:flex-1 max-md:!px-1.5 max-md:order-1 max-md:!py-1.5" aria-label="Status" value={p.status} onChange={(e) => edit((x) => ({ ...x, status: e.target.value as Status }))}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+        <button className="btn max-md:btn-icon" aria-label="Preview" onClick={() => setDialog("preview")}><Play size={16} /><span className="max-md:hidden">Preview</span></button>
         <button className="btn btn-main" onClick={() => setDialog("export")}><Download size={16} />Export</button>
       </header>
       {view === "caption" ? <CaptionView /> : (
-        <div className="flex flex-1 min-h-0">
-          <nav className="w-19 shrink-0 bg-[#f2d8d3] py-3 px-1.5 grid gap-1 content-start" aria-label="Tools">
+        <div className="flex max-md:flex-col flex-1 min-h-0">
+          <nav className="max-md:order-4 md:w-19 shrink-0 bg-[#f2d8d3] py-1 md:py-3 px-1.5 grid max-md:grid-cols-5 gap-1 content-start" aria-label="Tools">
             {TABS.map(({ id, label, icon: I }) => (
-              <button key={id} aria-pressed={tab === id} onClick={() => { setTab(id); if (type && TAB_OF[type] !== id) select(null); }}
-                className="grid justify-items-center gap-1 rounded-lg py-2 text-[12.5px] hover:bg-white/50 aria-pressed:bg-white aria-pressed:font-semibold"><I size={19} strokeWidth={1.8} />{label}</button>
+              <button key={id} aria-pressed={tab === id && (open || !phone)} onClick={() => { setTab(id); setOpen(tab !== id || !open); if (type && TAB_OF[type] !== id) select(null); }}
+                className="grid justify-items-center gap-1 rounded-lg py-1.5 md:py-2 text-[12.5px] hover:bg-white/50 aria-pressed:bg-white aria-pressed:font-semibold"><I size={19} strokeWidth={1.8} />{label}</button>
             ))}
           </nav>
-          <div id="panel" className="w-[290px] shrink-0 border-r border-line overflow-y-auto p-4">
+          <div id="panel" className={`${open ? "" : "max-md:hidden"} max-md:order-3 max-md:h-[40dvh] md:w-[290px] shrink-0 max-md:border-t md:border-r border-line overflow-y-auto p-4`}>
             {tab === "design" && <DesignPanel />}
             {tab === "text" && <TextPanel inputRef={input} />}
             {tab === "images" && <ImagesPanel />}
             {tab === "elements" && <ElementsPanel />}
             {tab === "ai" && <AiPanel />}
           </div>
-          <div className="flex-1 min-w-0 flex bg-cream"><Stage onEdit={onEdit} /></div>
-          <SlideList />
+          <div className="flex-1 min-w-0 min-h-0 flex bg-cream max-md:order-1"><Stage onEdit={onEdit} /></div>
+          <SlideList compact={open} />
         </div>
       )}
       {dialog === "export" && <ExportDialog p={p} onClose={() => setDialog(null)} />}

@@ -26,14 +26,14 @@ export function nearestWeight(font: string, weight: number) {
 }
 
 let ready: Promise<void> | null = null;
-/** Canvas text needs every face loaded before it is measured or drawn. */
+/** Canvas text needs every face loaded before it is measured or drawn. A face that fails falls back to a system font. */
 export function fontsReady(): Promise<void> {
-  ready ??= Promise.all(
+  ready ??= Promise.allSettled(
     FONTS.flatMap((f) =>
       f.weights.flatMap((w) =>
         (f.italic ? ["", "italic "] : [""]).map((i) => document.fonts.load(`${i}${w} 40px "${f.name}"`, "Aäß„“–")),
       ),
     ),
-  ).then(() => undefined, (e) => { ready = null; throw e; });
+  ).then(() => undefined);
   return ready;
 }

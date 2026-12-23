@@ -1,0 +1,166 @@
+import logo from "../public/bl-logo.png";
+import { demoGenerate, demoRegenerate } from "../lib/demo";
+import { toResult } from "../lib/generated";
+import type { Status, StoreName } from "../lib/platform";
+import { generatePrompt, regeneratePrompt, SYSTEM } from "../lib/prompt";
+import { GeneratedSchema, RegeneratedSchema } from "../lib/schemas";
+import type { Brief, SlideCopy } from "../lib/types";
+import * as local from "@web/platform";
+
+/**
+ * The app as a private page inside Claude: Claude writes the texts on the viewer's own account, and projects live in
+ * the page's database. Everything is also kept on the device, so the app opens fast and works while the database is unreachable.
+ */
+export const isPhoneApp = true;
+export const publicUrl = (path: string) => (path === "/bl-logo.png" ? logo : path);
+
+const use = (name: string) => window.claude?.use(name).catch(() => null) ?? Promise.resolve(null);
+const db = use("db"), files = use("assets"), sample = use("sample"), downloads = use("downloads");
+const within = <T>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((r) => setTimeout(r, ms, null))]);
+
+/* ---- storage: newest copy wins, deletions leave a marker so another device doesn't bring the item back ---- */
+
+interface Row { id: string; at: number; deleted?: boolean; json?: string; blob?: string }
+const memory = new Map<string, unknown>();
+const device = {
+  async get<T>(s: StoreName, id: string) { const k = `${s}/${id}`; if (memory.has(k)) return memory.get(k) as T | undefined; return local.store.get<T>(s, id).catch(() => undefined); },
+  async getAll<T extends { id: string }>(s: StoreName) {
+    const m = new Map((await local.store.getAll<T>(s).catch(() => [] as T[])).map((v) => [v.id, v]));
+    for (const [k, v] of memory) if (k.startsWith(`${s}/`)) { const id = k.slice(s.length + 1); if (v) m.set(id, v as T); else m.delete(id); }
+    return [...m.values()];
+  },
+  async put(s: StoreName, id: string, v: object) { try { await local.store.put(s, id, v); memory.delete(`${s}/${id}`); } catch { memory.set(`${s}/${id}`, v); } },
+  async del(s: StoreName, id: string) { try { await local.store.del(s, id); memory.delete(`${s}/${id}`); } catch { memory.set(`${s}/${id}`, undefined); } },
+};
+
+const stamp = (v: object) => ("updatedAt" in v ? Number(v.updatedAt) : "createdAt" in v ? Number(v.createdAt) : 0);
+const queue = new Map<string, Promise<void>>();
+/** One write at a time per document, in order. */
+function push(s: StoreName, row: Row): Promise<void> {
+  const k = `${s}/${row.id}`;
+  const next = (queue.get(k) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const d = await db;
+    if (d) await d.doc(k).set(JSON.parse(JSON.stringify(row)));
+  });
+  queue.set(k, next);
+  return next;
+}
+
+async function dataUrl(blobId: string): Promise<string> {
+  const r = await fetch(`/_blob/${blobId}`);
+  if (!r.ok) throw new Error("missing");
+  const b = await r.blob();
+  return new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result as string); f.onerror = no; f.readAsDataURL(b); });
+}
+function toBlob(url: string) {
+  const [head, body] = url.split(",");
+  return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type: head.slice(5, head.indexOf(";")) });
+}
+
+async function upload(s: StoreName, id: string, v: object) {
+  if (s !== "assets") return push(s, { id, at: stamp(v) || Date.now(), json: JSON.stringify(v) });
+  const { data, ...meta } = v as { data: string };
+  const a = await files;
+  if (!a) return;
+  const up = await a.upload(toBlob(data));
+  return push(s, { id, at: stamp(v), json: JSON.stringify(meta), blob: up.id });
+}
+
+const synced = new Map<StoreName, Promise<void>>();
+/** Once per visit: brings device and database to the same state. */
+function sync(s: StoreName) {
+  let p = synced.get(s);
+  if (!p) {
+    p = (async () => {
+      const d = await db;
+      if (!d) return;
+      const snap = await d.collection(s).get();
+      const remote = new Map<string, Row>(snap.docs.map((x: { data(): Row }) => { const r = x.data(); return [r.id, r]; }));
+      const mine = s === "kv" ? [] : await device.getAll<{ id: string }>(s);
+      const have = new Map(mine.map((v) => [v.id, v]));
+      if (s === "kv") { const b = await device.get<object>("kv", "brand"); if (b) have.set("brand", b as { id: string }); }
+      await Promise.all([...remote.values()].map(async (r) => {
+        const m = have.get(r.id);
+        if (m && stamp(m) >= r.at) return;
+        if (r.deleted) return m && device.del(s, r.id);
+        const v = JSON.parse(r.json!);
+        if (r.blob) { try { v.data = await dataUrl(r.blob); } catch { return; } }
+        await device.put(s, r.id, v);
+      }));
+      // Only a complete answer from the server may be taken as "not stored there yet".
+      if (!snap.metadata?.fromCache)
+        for (const [id, v] of have) { const r = remote.get(id); if (!r || (!r.deleted && r.at < stamp(v))) await upload(s, id, v).catch(() => {}); }
+    })().catch(() => { synced.delete(s); });
+    synced.set(s, p);
+  }
+  return within(p, 10_000);
+}
+
+export const store = {
+  async getAll<T>(s: StoreName) { await sync(s); return (await device.getAll<{ id: string }>(s)) as T[]; },
+  async get<T>(s: StoreName, id: string) { const v = await device.get<T>(s, id); if (v && s === "assets") return v; await sync(s); return device.get<T>(s, id); },
+  async put(s: StoreName, id: string, v: object) {
+    const value = s === "kv" ? { ...v, updatedAt: Date.now() } : v;
+    await device.put(s, id, value);
+    // The device copy is safe already; the next visit retries whatever did not reach the database.
+    upload(s, id, value).catch((e) => console.warn("Not synced yet", e?.code ?? e));
+  },
+  async del(s: StoreName, id: string) {
+    await device.del(s, id);
+    push(s, { id, at: Date.now(), deleted: true }).catch((e) => console.warn("Not synced yet", e?.code ?? e));
+  },
+};
+
+/* ---- texts, written by Claude on the viewer's account ---- */
+
+export const getStatus = async (): Promise<Status> => ({ mode: (await sample) ? "ai" : "demo", model: "Claude", password: false });
+
+const FORMAT = {
+  "/api/generate": `Reply with only one JSON object, no other text:
+{"slides":[{"kind":"hook","headline":"...","body":"..."}],"title":"...","caption":"...","altCaption":"...","cta":"...","hashtags":["#..."],"keywords":["..."],"firstComment":"..."}
+Use an empty string for a slide without body text. Inside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`,
+  "/api/regenerate": `Reply with only one JSON object, no other text: {"headline":"...","body":"..."}
+Inside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`,
+};
+const MESSAGE: Record<string, string> = {
+  not_granted: "Claude isn’t allowed to write here yet. Reload the page and choose “Allow” when it asks.",
+  sampling_disabled: "Claude isn’t available for this account right now.",
+  rate_limited: "Your Claude limit is reached for the moment. Try again later.",
+  session_expired: "Sign in to Claude again, then retry.",
+  refused: "Claude declined this topic. Rephrase it and try again.",
+};
+
+export async function api<T>(path: string, body: unknown): Promise<T> {
+  const ask = await sample;
+  const gen = path === "/api/generate";
+  const brief = body as Brief, re = body as { brief: Brief; slides: SlideCopy[]; index: number; instruction: string };
+  if (!ask) return { demo: true, ...(gen ? demoGenerate(brief) : demoRegenerate(re.brief, re.slides, re.index, re.instruction)) } as T;
+  const prompt = gen ? generatePrompt(brief) : regeneratePrompt(re.brief, re.slides, re.index, re.instruction);
+  let raw: unknown;
+  try {
+    raw = await ask.json(`${SYSTEM}\n\n---\n\n${prompt}\n\n${FORMAT[path as keyof typeof FORMAT]}`, { cache: false });
+  } catch (e) {
+    throw new Error(MESSAGE[(e as { code?: string }).code ?? ""] ?? "Claude didn’t finish the text. Try again.");
+  }
+  if (gen) {
+    const r = GeneratedSchema.safeParse(raw);
+    if (r.success && r.data.slides.length >= 5) return toResult(r.data) as T;
+  } else {
+    const r = RegeneratedSchema.safeParse(raw);
+    if (r.success) return { demo: false, ...r.data } as T;
+  }
+  throw new Error("Claude’s answer was incomplete. Try again.");
+}
+
+/* ---- files ---- */
+
+export async function saveFile(blob: Blob, name: string) {
+  const d = await downloads;
+  if (!d) throw new Error("Saving isn’t possible in this view. Press and hold the picture instead, or open the app in your browser.");
+  try { await d.save({ filename: name, data: blob }); } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === "declined") throw new Error("Not saved.");
+    if (code === "rate_limited") throw new Error("One moment, then tap again.");
+    throw new Error("This app can’t save files here. Press and hold the picture instead, or open the page in your phone’s browser.");
+  }
+}

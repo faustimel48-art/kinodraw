@@ -3,15 +3,16 @@ import { FolderOpen, LayoutDashboard, LayoutTemplate, Palette, Settings, SquareP
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStatus } from "@/lib/hooks";
+import { publicUrl } from "@/lib/platform";
 import { Toasts } from "./ui";
 
 const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/create", label: "Create Carousel", icon: SquarePlus },
-  { href: "/projects", label: "My Projects", icon: FolderOpen },
-  { href: "/templates", label: "Templates", icon: LayoutTemplate },
-  { href: "/brand", label: "Brand Kit", icon: Palette },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard },
+  { href: "/create", label: "Create Carousel", short: "Create", icon: SquarePlus },
+  { href: "/projects", label: "My Projects", short: "Projects", icon: FolderOpen },
+  { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate },
+  { href: "/brand", label: "Brand Kit", short: "Brand", icon: Palette },
+  { href: "/settings", label: "Settings", short: "Settings", icon: Settings },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -21,19 +22,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[232px_1fr]">
       {/* Same tone as the logo file's own background, so the mark sits in it without a box. */}
-      <aside className="bg-[#f2d8d3] md:sticky md:top-0 md:h-screen flex md:flex-col items-center md:items-stretch gap-1 px-3 py-2 md:py-6 overflow-x-auto">
-        <Link href="/" className="shrink-0 md:px-2 md:mb-6">
+      <aside className="bg-[#f2d8d3] max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-screen flex md:flex-col md:items-stretch gap-1 px-1 md:px-3 md:py-6">
+        <Link href="/" className="hidden md:block shrink-0 px-2 mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/bl-logo.png" alt="Bylunalistudio" className="w-14 md:w-32 md:-ml-5 md:-my-4" />
+          <img src={publicUrl("/bl-logo.png")} alt="Bylunalistudio" className="w-14 md:w-32 md:-ml-5 md:-my-4" />
           <span className="hidden md:block font-semibold leading-tight">Carousel Studio</span>
         </Link>
-        <nav className="flex md:flex-col gap-1">
-          {NAV.map(({ href, label, icon: Icon }) => {
+        <nav className="max-md:grid max-md:grid-cols-6 max-md:w-full flex md:flex-col gap-1 max-md:py-1.5">
+          {NAV.map(({ href, label, short, icon: Icon }) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap ${on ? "bg-white font-semibold" : "hover:bg-white/50"}`}>
-                <Icon size={18} strokeWidth={1.8} />{label}
+                className={`flex max-md:flex-col items-center gap-1 md:gap-3 rounded-lg max-md:text-[12px] md:px-3 py-1.5 md:py-2 whitespace-nowrap ${on ? "bg-white font-semibold" : "hover:bg-white/50"}`}>
+                <Icon size={19} strokeWidth={1.8} /><span className="max-md:hidden">{label}</span><span className="md:hidden">{short}</span>
               </Link>
             );
           })}
@@ -45,7 +46,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
         )}
       </aside>
-      <main className="min-w-0 px-5 md:px-12 py-8 md:py-11 max-w-[1320px] w-full">{children}</main>
+      <main className="min-w-0 px-5 md:px-12 pt-7 pb-28 md:py-11 max-w-[1320px] w-full">{children}</main>
       <Toasts />
     </div>
   );

@@ -28,6 +28,9 @@ function Form({ brand }: { brand: BrandKit }) {
     cta: brand.cta, customCta: brand.customCta, language: brand.language,
   });
   const set = (p: Partial<Brief>) => setB((v) => ({ ...v, ...p }));
+  // An unsent topic survives a reload, e.g. after switching apps on the phone.
+  useEffect(() => { try { const t = localStorage.getItem("draft-topic"); if (t) setB((v) => ({ ...v, topic: v.topic || t })); } catch { /* storage blocked */ } }, []);
+  useEffect(() => { try { localStorage.setItem("draft-topic", b.topic); } catch { /* storage blocked */ } }, [b.topic]);
   const audience = [...b.audience, ...other.split(",").map((s) => s.trim()).filter(Boolean)];
   const problem = b.topic.trim().length < 3 ? "Add a topic first." : !audience.length ? "Choose at least one audience." : b.cta === "Custom CTA" && !b.customCta?.trim() ? "Write your custom CTA." : "";
 
@@ -45,6 +48,7 @@ function Form({ brand }: { brand: BrandKit }) {
     try {
       const r = ai ? await api<{ demo: boolean; slides: SlideCopy[]; extras: Extras }>("/api/generate", brief) : null;
       const p = await createProject(brief, brand, templateId, r);
+      try { localStorage.removeItem("draft-topic"); } catch { /* storage blocked */ }
       router.push(`/projects/${p.id}`);
     } catch (e) {
       toast(errorText(e), true);

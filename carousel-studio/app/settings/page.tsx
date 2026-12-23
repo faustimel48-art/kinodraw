@@ -1,8 +1,8 @@
 "use client";
 import { useRef } from "react";
 import { toast } from "@/components/ui";
-import { download } from "@/lib/export";
 import { errorText, useStatus } from "@/lib/hooks";
+import { isPhoneApp, saveFile } from "@/lib/platform";
 import { exportBackup, importBackup } from "@/lib/storage";
 
 export default function Page() {
@@ -13,7 +13,9 @@ export default function Page() {
       <h1 className="text-4xl">Settings</h1>
       <section>
         <h2 className="text-2xl mb-3">AI</h2>
-        {!s ? <p className="text-soft">Checking the connection.</p> : s.mode === "ai" ? (
+        {!s ? <p className="text-soft">Checking the connection.</p> : isPhoneApp ? (
+          <p>{s.mode === "ai" ? "Claude writes your texts, using your own Claude account. There is no key and no extra bill; each text counts towards your normal Claude limit. The first time, Claude asks whether this page may use it." : "Claude can’t be reached in this view, so you get sample texts. Open the page while signed in to Claude."}</p>
+        ) : s.mode === "ai" ? (
           <p>Connected. Texts are written by <code>{s.model}</code>. The key stays on the server and is never sent to the browser.</p>
         ) : s.mode === "locked" ? (
           <p>A key is set, but this app is online without a password, so anyone could use it at your cost. Add <code>APP_PASSWORD</code> to the server’s environment variables and redeploy.</p>
@@ -30,10 +32,10 @@ export default function Page() {
       </section>
       <section>
         <h2 className="text-2xl mb-3">Backup</h2>
-        <p className="mb-4">Projects, pictures and your Brand Kit are saved in this browser on this device. Clearing the browser’s site data deletes them, so download a backup now and then. You also use it to move to another computer.</p>
+        <p className="mb-4">{isPhoneApp ? "Projects, pictures and your Brand Kit are saved with this page in your Claude account and appear on every device you’re signed in on. A backup is an extra copy for you." : "Projects, pictures and your Brand Kit are saved in this browser on this device. Clearing the browser’s site data deletes them, so download a backup now and then. You also use it to move to another computer."}</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-main" onClick={async () => {
-            try { download(await exportBackup(), `carousel-studio-backup-${new Date().toISOString().slice(0, 10)}.json`); toast("Backup downloaded"); } catch (e) { toast(errorText(e), true); }
+            try { await saveFile(await exportBackup(), `carousel-studio-backup-${new Date().toISOString().slice(0, 10)}.json`); toast("Backup downloaded"); } catch (e) { toast(errorText(e), true); }
           }}>Download backup</button>
           <button className="btn" onClick={() => file.current!.click()}>Restore backup</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={async (e) => {

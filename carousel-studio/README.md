@@ -53,3 +53,11 @@ download and restore, which is also how you move to another computer.
 
 `tests/e2e.mjs` walks through the whole app in demo mode. It needs Playwright with Chromium: `npm i --no-save playwright && npx playwright install chromium`,
 start the app without an API key, then `npm run test:e2e`.
+
+## Phone app
+
+`phone/` builds the same app as one HTML file for a private page inside Claude: Claude writes the texts on the viewer's own account (no API key), and projects are kept in the page's database.
+
+- `npm run build:phone` writes `phone-dist/index.html`. The page needs the capabilities `sample`, `db`, `assets` and `downloads`.
+- `npm run test:phone` tests that file in an emulated phone with stand-ins for Claude.
+- `lib/platform.ts` holds what differs on the website, `phone/platform.ts` the counterpart.

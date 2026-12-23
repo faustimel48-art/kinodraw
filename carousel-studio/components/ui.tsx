@@ -13,7 +13,7 @@ export function toast(text: string, error = false) {
 export function Toasts() {
   const list = useToasts((s) => s.list);
   return (
-    <div aria-live="polite" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 grid gap-2 justify-items-center pointer-events-none">
+    <div aria-live="polite" className="fixed bottom-24 md:bottom-5 left-1/2 -translate-x-1/2 z-50 grid gap-2 justify-items-center pointer-events-none">
       {list.map((t) => (
         <div key={t.id} className={`rounded-lg px-4 py-2.5 text-white shadow-lg max-w-md ${t.error ? "bg-roseink" : "bg-mocha"}`}>{t.text}</div>
       ))}

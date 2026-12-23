@@ -21,11 +21,12 @@ export default function EditorStage({ onEdit }: { onEdit: (el: El) => void }) {
   const [fonts, setFonts] = useState(false);
   const [imgs, setImgs] = useState<Record<string, HTMLImageElement>>({});
   const [guides, setGuides] = useState<{ v?: number; h?: number }>({});
+  const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
   const el = slide.els.find((e) => e.id === selected);
 
   useEffect(() => { fontsReady().then(() => setFonts(true)); }, []);
   useEffect(() => {
-    const o = new ResizeObserver(([e]) => setScale(Math.max(0.1, Math.min((e.contentRect.width - 40) / W, (e.contentRect.height - 40) / H))));
+    const o = new ResizeObserver(([e]) => setScale(Math.max(0.1, Math.min((e.contentRect.width - 28) / W, (e.contentRect.height - 28) / H))));
     o.observe(box.current!);
     return () => o.disconnect();
   }, []);
@@ -90,7 +91,7 @@ export default function EditorStage({ onEdit }: { onEdit: (el: El) => void }) {
               {guides.h !== undefined && <Line points={[0, guides.h, W, guides.h]} stroke="#8F4F5C" strokeWidth={1 / scale} listening={false} />}
               <Transformer ref={tr} rotateEnabled ignoreStroke flipEnabled={false} keepRatio
                 enabledAnchors={el?.type === "text" ? ["top-left", "top-right", "bottom-left", "bottom-right", "middle-left", "middle-right"] : undefined}
-                rotationSnaps={[0, 90, 180, 270]} borderStroke="#8F4F5C" anchorStroke="#8F4F5C" anchorFill="#FFFDFC" anchorSize={11} anchorCornerRadius={6} />
+                rotationSnaps={[0, 90, 180, 270]} borderStroke="#8F4F5C" anchorStroke="#8F4F5C" anchorFill="#FFFDFC" anchorSize={touch ? 16 : 11} anchorCornerRadius={touch ? 8 : 6} />
             </Layer>
           </Stage>
         </div>
