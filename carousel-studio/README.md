@@ -1,6 +1,9 @@
 # Bylunalistudio Creator OS
 
-Plan your content, then create Instagram carousels with AI, design them in a visual editor and export them as 1080 × 1350 px images.
+- **Content Strategy** (`/strategy`): pillars, AI plans, calendar, idea library and assistant. Every entry opens in one of the studios with its briefing filled in.
+- **Carousel Studio**: create Instagram carousels with AI, design them in a visual editor and export them as 1080 × 1350 px images.
+- **Reel Studio** (`/reels`): from an idea to a reel ready to film: ideas, hooks, script, scenes, voiceover, text overlays, caption, checklist, and PDF and TXT exports.
+
 A personal tool for one person: there are no accounts.
 
 ## Start
@@ -52,11 +55,16 @@ download and restore, which is also how you move to another computer.
 | `lib/strategy/store.ts` | Pillars, strategies, calendar entries and ideas |
 | `lib/strategy/handoff.ts` | Briefing from planner to studio, link and status back |
 | `components/strategy/` | The Content Strategy planner |
+| `lib/reel/tasks.ts` | Everything the AI does in Reel Studio: input, prompt, check and demo per task |
+| `lib/reel/prompt.ts` | Reel instructions and positioning for the AI |
+| `lib/reel/types.ts`, `text.ts` | A reel is a list of scenes; script, voiceover, overlays, checklist and exports are views of them |
+| `lib/reel/pdf.ts` | Branded PDFs and text files |
+| `components/reel/`, `app/reels/` | Reel Studio's interface |
 
 ## Test
 
 `tests/e2e.mjs` walks through the whole app in demo mode. It needs Playwright with Chromium: `npm i --no-save playwright && npx playwright install chromium`,
-start the app without an API key, then `npm run test:e2e`. `npm run test:strategy` does the same for the planner.
+start the app without an API key, then `npm run test:e2e`. `npm run test:strategy` and `npm run test:reels` do the same for the planner and Reel Studio; the head of `tests/reels.mjs` says how to test the AI path without a key.
 
 ## Phone app
 

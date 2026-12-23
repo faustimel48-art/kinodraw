@@ -5,7 +5,7 @@ import { Shell } from "@/components/Shell";
 
 export const metadata: Metadata = {
   title: "Creator OS | Bylunalistudio",
-  description: "Plan content, then create, design and export Instagram carousels.",
+  description: "Plan content, then write, design and export carousels and reels for Instagram.",
   robots: { index: false, follow: false },
 };
 

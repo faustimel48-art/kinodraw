@@ -2,8 +2,13 @@ import { z } from "zod";
 import logo from "../public/bl-logo.png";
 import { demoGenerate, demoRegenerate } from "../lib/demo";
 import { toResult } from "../lib/generated";
-import type { Status, StoreName } from "../lib/platform";
+import f400 from "../public/fonts/instrument-sans-400.woff";
+import f600 from "../public/fonts/instrument-sans-600.woff";
+import news from "../public/fonts/newsreader-600.woff";
+import type { FontFile, Status, StoreName } from "../lib/platform";
 import { generatePrompt, regeneratePrompt, SYSTEM } from "../lib/prompt";
+import { REEL_SYSTEM } from "../lib/reel/prompt";
+import { anyTask } from "../lib/reel/tasks";
 import { GeneratedSchema, RegeneratedSchema } from "../lib/schemas";
 import { taskNamed } from "../lib/strategy/tasks";
 import type { Brief, SlideCopy } from "../lib/types";
@@ -15,6 +20,9 @@ import * as local from "@web/platform";
  */
 export const isPhoneApp = true;
 export const publicUrl = (path: string) => (path === "/bl-logo.png" ? logo : path);
+
+/** Fonts are part of the page as data URLs, which a sandboxed page may not fetch. */
+export const fontBytes = (f: FontFile): Promise<ArrayBuffer> => toBlob({ "newsreader-600": news, "instrument-sans-400": f400, "instrument-sans-600": f600 }[f]).arrayBuffer();
 
 const use = (name: string) => window.claude?.use(name).catch(() => null) ?? Promise.resolve(null);
 const db = use("db"), files = use("assets"), sample = use("sample"), downloads = use("downloads");
@@ -132,10 +140,8 @@ const MESSAGE: Record<string, string> = {
   refused: "Claude declined this topic. Rephrase it and try again.",
 };
 
-async function askClaude(prompt: string): Promise<unknown> {
-  try {
-    return await (await sample).json(prompt, { cache: false });
-  } catch (e) {
+async function askJson(ask: { json(p: string, o: object): Promise<unknown> }, prompt: string) {
+  try { return await ask.json(prompt, { cache: false }); } catch (e) {
     throw new Error(MESSAGE[(e as { code?: string }).code ?? ""] ?? "Claude didn’t finish the text. Try again.");
   }
 }
@@ -144,8 +150,9 @@ async function askClaude(prompt: string): Promise<unknown> {
 async function runTask(name: string, body: unknown) {
   const task = taskNamed(name), input = task?.input.safeParse(body);
   if (!task || !input?.success) throw new Error("Some details are missing or too long. Check the fields and try again.");
-  if (!(await sample)) return { demo: true, ...task.demo(input.data) };
-  const raw = await askClaude(`${task.system}\n\n---\n\n${task.prompt(input.data)}\n\nReply with only one JSON object, no other text, that matches this JSON Schema:
+  const ask = await sample;
+  if (!ask) return { demo: true, ...task.demo(input.data) };
+  const raw = await askJson(ask, `${task.system}\n\n---\n\n${task.prompt(input.data)}\n\nReply with only one JSON object, no other text, that matches this JSON Schema:
 ${JSON.stringify(z.toJSONSchema(task.output))}
 Inside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
   const r = task.output.safeParse(raw);
@@ -153,14 +160,26 @@ Inside strings write line breaks as \\n and use typographic quotation marks, nev
   return { demo: false, ...(r.data as object) };
 }
 
+async function reelTask(body: { task: string; input: unknown }) {
+  const task = anyTask(body.task)!, input = task.input.safeParse(body.input);
+  if (!input.success) throw new Error("Something is missing. Check that the reel has a topic and an audience.");
+  const ask = await sample;
+  if (!ask) return { demo: true, ...task.demo(input.data) };
+  const raw = await askJson(ask, `${REEL_SYSTEM}\n\n---\n\n${task.prompt(input.data)}\n\nReply with only one JSON object, no other text:\n${task.example}\nInside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
+  const out = task.output.safeParse(raw), result = out.success ? task.finish(out.data, input.data) : null;
+  if (!result) throw new Error("Claude’s answer was incomplete. Try again.");
+  return { demo: false, ...result };
+}
+
 export async function api<T>(path: string, body: unknown): Promise<T> {
   if (path.startsWith("/api/strategy/")) return (await runTask(path.slice(14), body)) as T;
+  if (path === "/api/reel") return reelTask(body as { task: string; input: unknown }) as T;
   const ask = await sample;
   const gen = path === "/api/generate";
   const brief = body as Brief, re = body as { brief: Brief; slides: SlideCopy[]; index: number; instruction: string };
   if (!ask) return { demo: true, ...(gen ? demoGenerate(brief) : demoRegenerate(re.brief, re.slides, re.index, re.instruction)) } as T;
   const prompt = gen ? generatePrompt(brief) : regeneratePrompt(re.brief, re.slides, re.index, re.instruction);
-  const raw = await askClaude(`${SYSTEM}\n\n---\n\n${prompt}\n\n${FORMAT[path as keyof typeof FORMAT]}`);
+  const raw = await askJson(ask, `${SYSTEM}\n\n---\n\n${prompt}\n\n${FORMAT[path as keyof typeof FORMAT]}`);
   if (gen) {
     const r = GeneratedSchema.safeParse(raw);
     if (r.success && r.data.slides.length >= 5) return toResult(r.data) as T;

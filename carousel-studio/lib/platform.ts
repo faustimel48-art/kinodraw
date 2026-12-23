@@ -2,19 +2,21 @@
 import { openDB, type IDBPDatabase } from "idb";
 
 /** What differs between the website and the phone app. phone/platform.ts is the other implementation. */
-export type StoreName = "projects" | "assets" | "kv" | "pillars" | "strategies" | "entries" | "planideas";
+export type StoreName = "projects" | "assets" | "kv" | "reels" | "ideas" | "hooks" | "pillars" | "strategies" | "entries" | "planideas";
+export type FontFile = "newsreader-600" | "instrument-sans-400" | "instrument-sans-600";
 export interface Status { mode: "ai" | "demo" | "locked"; model: string | null; password: boolean }
 
 let db: Promise<IDBPDatabase> | null = null;
 function open() {
-  db ??= openDB("bylunalistudio", 2, {
+  db ??= openDB("bylunalistudio", 3, {
+    // Creates whatever is missing. Raise the version above when a store is added.
     upgrade(d) {
-      for (const s of ["projects", "assets", "pillars", "strategies", "entries", "planideas"])
+      for (const s of ["projects", "assets", "reels", "ideas", "hooks", "pillars", "strategies", "entries", "planideas"])
         if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
       if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
     },
-    // Lets a newer version of the app in another tab update the database.
-    blocking(_old, _new, e) { (e.target as IDBDatabase).close(); db = null; },
+    // A newer version of the app in another tab may upgrade the database.
+    blocking(_, __, e) { (e.target as IDBDatabase).close(); db = null; },
   }).then((d) => {
     // Ask the browser not to clear this data when disk space runs low.
     navigator.storage?.persist?.().catch(() => {});
@@ -31,6 +33,11 @@ export const store = {
 
 export const isPhoneApp = false;
 export const publicUrl = (path: string) => path;
+export async function fontBytes(f: FontFile): Promise<ArrayBuffer> {
+  const r = await fetch(`/fonts/${f}.woff`);
+  if (!r.ok) throw new Error("The fonts for the PDF could not be loaded. Try again.");
+  return r.arrayBuffer();
+}
 
 export const getStatus = async (): Promise<Status | null> => { const r = await fetch("/api/status"); return r.ok ? r.json() : null; };
 
