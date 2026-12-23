@@ -13,7 +13,7 @@ export class AiError extends Error {
   constructor(message: string, public status = 502) { super(message); }
 }
 
-export async function ask<T extends z.ZodType>(prompt: string, schema: T, check: (v: z.infer<T>) => boolean = () => true): Promise<z.infer<T>> {
+export async function ask<T extends z.ZodType>(prompt: string, schema: T, check: (v: z.infer<T>) => boolean = () => true, system = SYSTEM): Promise<z.infer<T>> {
   const client = new Anthropic();
   try {
     // The output occasionally misses the schema or the slide count; one more try usually fixes it.
@@ -24,7 +24,7 @@ export async function ask<T extends z.ZodType>(prompt: string, schema: T, check:
           max_tokens: 32000,
           betas: ["server-side-fallback-2026-07-01"],
           fallbacks: "default",
-          system: SYSTEM,
+          system,
           output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
           messages: [{ role: "user", content: prompt }],
         })

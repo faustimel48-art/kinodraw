@@ -85,22 +85,26 @@ export function loadImage(src: string): Promise<HTMLImageElement | undefined> {
 }
 
 export async function exportBackup(): Promise<Blob> {
-  const data = { app: "bylunalistudio-carousel-studio", version: 1, projects: await store.getAll("projects"), assets: await store.getAll("assets"), brand: await getBrand() };
+  const data = { app: "bylunalistudio-carousel-studio", version: 1, projects: await store.getAll("projects"), assets: await store.getAll("assets"), hooklab: await store.getAll("hooklab"), brand: await getBrand() };
   return new Blob([JSON.stringify(data)], { type: "application/json" });
 }
 
 /** Adds everything from a backup. Projects with the same id are replaced by the newer one. */
-export async function importBackup(file: File): Promise<number> {
+export async function importBackup(file: File): Promise<{ projects: number; ideas: number }> {
   let data;
   try { data = JSON.parse(await file.text()); } catch { /* handled below */ }
   if (data?.app !== "bylunalistudio-carousel-studio" || !Array.isArray(data.projects) || !Array.isArray(data.assets))
     throw new Error("This isn’t a Carousel Studio backup file.");
-  let n = 0;
+  let n = 0, ideas = 0;
   for (const a of data.assets) await store.put("assets", a.id, a);
   for (const p of data.projects as Project[]) {
     const mine = await store.get<Project>("projects", p.id);
     if (!mine || mine.updatedAt < p.updatedAt) { await store.put("projects", p.id, p); n++; }
   }
+  for (const i of (Array.isArray(data.hooklab) ? data.hooklab : []) as { id: string; updatedAt: number }[]) {
+    const mine = await store.get<{ updatedAt: number }>("hooklab", i.id);
+    if (!mine || mine.updatedAt < i.updatedAt) { await store.put("hooklab", i.id, i); ideas++; }
+  }
   if (data.brand) await store.put("kv", "brand", data.brand);
-  return n;
+  return { projects: n, ideas };
 }

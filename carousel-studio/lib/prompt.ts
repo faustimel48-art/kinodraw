@@ -40,7 +40,7 @@ Goal: ${b.goal}
 Content type: ${b.contentType}
 Tone: ${b.tone}
 Call to action: ${cta}
-Language of all text: ${lang(b)}`;
+Language of all text: ${lang(b)}${b.hook ? `\nHeadline of slide 1, already decided, use it word for word and build on it: ${b.hook}` : ""}`;
 }
 
 export function generatePrompt(b: Brief) {

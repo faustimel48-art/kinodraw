@@ -7,11 +7,20 @@ import Settings from "../app/settings/page";
 import Templates from "../app/templates/page";
 import { CreateForm } from "../components/CreateForm";
 import { Editor } from "../components/editor/Editor";
+import { Assistant } from "../components/hooks-ideas/Assistant";
+import { Generate } from "../components/hooks-ideas/Generate";
+import { Improve } from "../components/hooks-ideas/Improve";
+import { IdeaLibrary } from "../components/hooks-ideas/Library";
+import { Overview } from "../components/hooks-ideas/Overview";
 import { Library } from "../components/Library";
 import { Shell } from "../components/Shell";
 import { usePathname } from "./shims/navigation";
 
-const PAGES: Record<string, React.ComponentType> = { "/": Dashboard, "/create": CreateForm, "/projects": Library, "/templates": Templates, "/brand": Brand, "/settings": Settings };
+const PAGES: Record<string, React.ComponentType> = {
+  "/ideas": Overview, "/ideas/generate": () => <Generate kind="ideas" />, "/ideas/hooks": () => <Generate kind="hooks" />, "/ideas/angles": () => <Generate kind="angles" />,
+  "/ideas/improve": Improve, "/ideas/library": IdeaLibrary, "/ideas/assistant": Assistant,
+  "/": Dashboard, "/create": CreateForm, "/projects": Library, "/templates": Templates, "/brand": Brand, "/settings": Settings,
+};
 
 function App() {
   const path = usePathname(), id = path.match(/^\/projects\/(.+)/)?.[1];

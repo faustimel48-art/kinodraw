@@ -101,6 +101,8 @@ export interface Brief {
   cta: string;
   customCta?: string;
   language: Lang;
+  /** A finished opening line that goes on slide 1 word for word. */
+  hook?: string;
 }
 
 export interface Project {
@@ -128,6 +130,8 @@ export interface BrandKit {
   tone: string;
   language: Lang;
   logoOnCta: boolean;
+  /** Her own words on how she sounds. */
+  voice?: string;
 }
 
 export const uid = () => crypto.randomUUID().slice(0, 8);

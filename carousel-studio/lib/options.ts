@@ -43,4 +43,5 @@ export const DEFAULT_BRAND: BrandKit = {
   tone: "Direct",
   language: "de",
   logoOnCta: true,
+  voice: "",
 };

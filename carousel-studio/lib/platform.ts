@@ -2,16 +2,15 @@
 import { openDB, type IDBPDatabase } from "idb";
 
 /** What differs between the website and the phone app. phone/platform.ts is the other implementation. */
-export type StoreName = "projects" | "assets" | "kv";
+export type StoreName = "projects" | "assets" | "kv" | "hooklab" | "hookruns";
 export interface Status { mode: "ai" | "demo" | "locked"; model: string | null; password: boolean }
 
 let db: Promise<IDBPDatabase> | null = null;
 function open() {
-  db ??= openDB("bylunalistudio", 1, {
+  db ??= openDB("bylunalistudio", 2, {
     upgrade(d) {
-      d.createObjectStore("projects", { keyPath: "id" });
-      d.createObjectStore("assets", { keyPath: "id" });
-      d.createObjectStore("kv");
+      for (const name of ["projects", "assets", "hooklab", "hookruns"]) if (!d.objectStoreNames.contains(name)) d.createObjectStore(name, { keyPath: "id" });
+      if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
     },
   }).then((d) => {
     // Ask the browser not to clear this data when disk space runs low.

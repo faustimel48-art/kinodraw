@@ -1,6 +1,7 @@
 import logo from "../public/bl-logo.png";
 import { demoGenerate, demoRegenerate } from "../lib/demo";
 import { toResult } from "../lib/generated";
+import * as ideas from "../lib/hooks-ideas/tasks";
 import type { Status, StoreName } from "../lib/platform";
 import { generatePrompt, regeneratePrompt, SYSTEM } from "../lib/prompt";
 import { GeneratedSchema, RegeneratedSchema } from "../lib/schemas";
@@ -130,7 +131,19 @@ const MESSAGE: Record<string, string> = {
   refused: "Claude declined this topic. Rephrase it and try again.",
 };
 
+const failed = (e: unknown) => new Error(MESSAGE[(e as { code?: string }).code ?? ""] ?? "Claude didn’t finish the text. Try again.");
+
+async function ideasApi(body: unknown) {
+  const ask = await sample, r = ideas.RequestSchema.parse(body);
+  if (!ask) { const d = ideas.demo(r); if ("error" in d) throw new Error(d.error); return d; }
+  const raw = await ask.json(`${ideas.SYSTEM}\n\n---\n\n${ideas.prompt(r)}\n\nReply with only one JSON object, no other text:\n${ideas.FORMAT[r.task]}\nInside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`, { cache: false }).catch((e: unknown) => { throw failed(e); });
+  const p = ideas.outputSchema(r.task).safeParse(raw);
+  if (!p.success) throw new Error("Claude’s answer was incomplete. Try again, or ask for fewer at once.");
+  return ideas.finish(r, p.data);
+}
+
 export async function api<T>(path: string, body: unknown): Promise<T> {
+  if (path === "/api/ideas") return ideasApi(body) as T;
   const ask = await sample;
   const gen = path === "/api/generate";
   const brief = body as Brief, re = body as { brief: Brief; slides: SlideCopy[]; index: number; instruction: string };
@@ -140,7 +153,7 @@ export async function api<T>(path: string, body: unknown): Promise<T> {
   try {
     raw = await ask.json(`${SYSTEM}\n\n---\n\n${prompt}\n\n${FORMAT[path as keyof typeof FORMAT]}`, { cache: false });
   } catch (e) {
-    throw new Error(MESSAGE[(e as { code?: string }).code ?? ""] ?? "Claude didn’t finish the text. Try again.");
+    throw failed(e);
   }
   if (gen) {
     const r = GeneratedSchema.safeParse(raw);

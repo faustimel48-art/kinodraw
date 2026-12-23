@@ -78,6 +78,7 @@ export default function Page() {
           <Select label="Default CTA" value={b.cta} options={CTAS} onChange={(cta) => set({ cta })} />
           {b.cta === "Custom CTA" && <label className="block"><span className="label">Custom CTA</span><input className="field" maxLength={300} value={b.customCta} onChange={(e) => set({ customCta: e.target.value })} /></label>}
           <Select label="Default language" value={b.language} options={LANGS} onChange={(l) => set({ language: l as Lang })} />
+          <label className="block"><span className="label">Your voice in your own words</span><textarea className="field" rows={4} maxLength={3000} value={b.voice} onChange={(e) => set({ voice: e.target.value })} placeholder="Words you love, words you never use, how you talk to clients" /><span className="hint">Used by Hook &amp; Ideas for ideas, hooks and the assistant.</span></label>
         </section>
       </div>
     </>

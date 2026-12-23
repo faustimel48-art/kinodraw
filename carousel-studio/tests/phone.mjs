@@ -54,7 +54,7 @@ try {
     const b = (name) => f.getByRole("button", { name, exact: true });
     await step(`${tag}: home, no sideways scrolling`, async () => {
       await f.getByRole("heading", { name: "Welcome to your studio" }).waitFor(); await p.waitForTimeout(700); await shot(`${tag}-1-home`);
-      for (const n of ["Templates", "Brand", "Settings", "Projects", "Create"]) { await f.locator("nav").getByText(n, { exact: true }).last().tap(); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
+      for (const n of ["Ideas", "Templates", "Brand", "Settings", "Projects", "Create"]) { await f.locator("nav").getByText(n, { exact: true }).last().tap(); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
     });
     await step(`${tag}: Claude writes the carousel`, async () => {
       await f.getByLabel("Topic").fill("Mehr Buchungen"); await shot(`${tag}-2-create`);

@@ -2,6 +2,9 @@
 import { LoaderCircle, Sparkles } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toCarousel } from "@/lib/hooks-ideas/handoff";
+import { getItem, markSent } from "@/lib/hooks-ideas/store";
+import type { Item } from "@/lib/hooks-ideas/types";
 import { createProject } from "@/lib/create";
 import { api, errorText, useBrand, useStatus } from "@/lib/hooks";
 import { AUDIENCES, CONTENT_TYPES, CTAS, GOALS, LANGS, MAX_SLIDES, MIN_SLIDES, TONES } from "@/lib/options";
@@ -12,25 +15,31 @@ import { Select, toast } from "./ui";
 
 export function CreateForm() {
   const brand = useBrand();
-  return brand ? <Form brand={brand} /> : null;
+  const wanted = useSearchParams().get("idea");
+  const [idea, setIdea] = useState<Item | null | undefined>(wanted ? undefined : null);
+  useEffect(() => {
+    if (wanted) getItem(wanted).then((i) => { setIdea(i ?? null); if (!i) toast("This idea was deleted. You can still start from scratch.", true); }, () => setIdea(null));
+  }, [wanted]);
+  return brand && idea !== undefined ? <Form brand={brand} idea={idea} /> : null;
 }
 
-function Form({ brand }: { brand: BrandKit }) {
+function Form({ brand, idea }: { brand: BrandKit; idea: Item | null }) {
+  const from = idea && toCarousel(idea);
   const router = useRouter();
   const wanted = useSearchParams().get("template");
   const status = useStatus();
   const [busy, setBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [other, setOther] = useState("");
+  const [other, setOther] = useState(from?.other ?? "");
   const [templateId, setTemplate] = useState(TEMPLATES.some((t) => t.id === wanted) ? wanted! : brand.templateId);
   const [b, setB] = useState<Brief>({
     topic: "", audience: AUDIENCES, goal: GOALS[0], contentType: CONTENT_TYPES[0], tone: brand.tone, slides: 8,
-    cta: brand.cta, customCta: brand.customCta, language: brand.language,
+    cta: brand.cta, customCta: brand.customCta, language: brand.language, ...from?.brief,
   });
   const set = (p: Partial<Brief>) => setB((v) => ({ ...v, ...p }));
   // An unsent topic survives a reload, e.g. after switching apps on the phone.
-  useEffect(() => { try { const t = localStorage.getItem("draft-topic"); if (t) setB((v) => ({ ...v, topic: v.topic || t })); } catch { /* storage blocked */ } }, []);
-  useEffect(() => { try { localStorage.setItem("draft-topic", b.topic); } catch { /* storage blocked */ } }, [b.topic]);
+  useEffect(() => { if (!idea) try { const t = localStorage.getItem("draft-topic"); if (t) setB((v) => ({ ...v, topic: v.topic || t })); } catch { /* storage blocked */ } }, [idea]);
+  useEffect(() => { if (!idea) try { localStorage.setItem("draft-topic", b.topic); } catch { /* storage blocked */ } }, [idea, b.topic]);
   const audience = [...b.audience, ...other.split(",").map((s) => s.trim()).filter(Boolean)];
   const problem = b.topic.trim().length < 3 ? "Add a topic first." : !audience.length ? "Choose at least one audience." : b.cta === "Custom CTA" && !b.customCta?.trim() ? "Write your custom CTA." : "";
 
@@ -44,11 +53,11 @@ function Form({ brand }: { brand: BrandKit }) {
     if (problem) return toast(problem, true);
     setSeconds(0);
     setBusy(true);
-    const brief = { ...b, topic: b.topic.trim(), audience };
+    const brief = { ...b, topic: b.topic.trim(), hook: b.hook?.trim() || undefined, audience };
     try {
       const r = ai ? await api<{ demo: boolean; slides: SlideCopy[]; extras: Extras }>("/api/generate", brief) : null;
       const p = await createProject(brief, brand, templateId, r);
-      try { localStorage.removeItem("draft-topic"); } catch { /* storage blocked */ }
+      if (idea) await markSent(idea.id, "carousel"); else try { localStorage.removeItem("draft-topic"); } catch { /* storage blocked */ }
       router.push(`/projects/${p.id}`);
     } catch (e) {
       toast(errorText(e), true);
@@ -65,6 +74,10 @@ function Form({ brand }: { brand: BrandKit }) {
           <textarea className="field text-lg" rows={3} maxLength={1500} autoFocus value={b.topic} onChange={(e) => set({ topic: e.target.value })}
             placeholder="Warum PMU-Studios Anfragen verlieren, obwohl ihre Arbeit top ist" />
           <span className="hint">The more specific, the better the hook. Add notes or your own opinion if you like.</span>
+        </label>
+        <label className="block">
+          <span className="label">Opening hook (optional)</span>
+          <input className="field" maxLength={300} value={b.hook ?? ""} onChange={(e) => set({ hook: e.target.value })} placeholder="Goes on slide 1 exactly as you write it" />
         </label>
 
         <div role="group" aria-label="Target audience">

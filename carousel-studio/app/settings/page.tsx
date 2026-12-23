@@ -32,7 +32,7 @@ export default function Page() {
       </section>
       <section>
         <h2 className="text-2xl mb-3">Backup</h2>
-        <p className="mb-4">{isPhoneApp ? "Projects, pictures and your Brand Kit are saved with this page in your Claude account and appear on every device you’re signed in on. A backup is an extra copy for you." : "Projects, pictures and your Brand Kit are saved in this browser on this device. Clearing the browser’s site data deletes them, so download a backup now and then. You also use it to move to another computer."}</p>
+        <p className="mb-4">{isPhoneApp ? "Projects, ideas, pictures and your Brand Kit are saved with this page in your Claude account and appear on every device you’re signed in on. A backup is an extra copy for you." : "Projects, ideas, pictures and your Brand Kit are saved in this browser on this device. Clearing the browser’s site data deletes them, so download a backup now and then. You also use it to move to another computer."}</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-main" onClick={async () => {
             try { await saveFile(await exportBackup(), `carousel-studio-backup-${new Date().toISOString().slice(0, 10)}.json`); toast("Backup downloaded"); } catch (e) { toast(errorText(e), true); }
@@ -41,10 +41,10 @@ export default function Page() {
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={async (e) => {
             const f = e.target.files?.[0]; e.target.value = "";
             if (!f) return;
-            try { const n = await importBackup(f); toast(`Backup restored: ${n} ${n === 1 ? "project" : "projects"} added or updated`); } catch (err) { toast(errorText(err), true); }
+            try { const n = await importBackup(f); toast(`Backup restored: ${n.projects} ${n.projects === 1 ? "project" : "projects"}${n.ideas ? ` and ${n.ideas} saved ideas or collections` : ""} added or updated`); } catch (err) { toast(errorText(err), true); }
           }} />
         </div>
-        <p className="hint mt-3">Restoring keeps newer versions of your projects and replaces the Brand Kit with the one in the backup.</p>
+        <p className="hint mt-3">Restoring keeps newer versions of your projects and ideas and replaces the Brand Kit with the one in the backup.</p>
       </section>
     </div>
   );

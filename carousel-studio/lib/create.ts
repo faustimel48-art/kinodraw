@@ -23,9 +23,10 @@ export const EMPTY_EXTRAS: Extras = { title: "", caption: "", altCaption: "", ct
 export async function createProject(brief: Brief, brand: BrandKit, templateId: string, r: { slides: SlideCopy[]; extras: Extras; demo?: boolean } | null): Promise<Project> {
   await fontsReady();
   const now = Date.now();
+  const copies = (r?.slides ?? emptyCopies(brief)).map((s, i) => (i === 0 && brief.hook ? { ...s, headline: brief.hook } : s));
   const p: Project = {
     id: uid() + uid(), name: r?.extras.title || brief.topic.slice(0, 70), brief, templateId, demo: r?.demo,
-    status: r ? "In Progress" : "Idea", slides: buildSlides(r?.slides ?? emptyCopies(brief), templateId, brand),
+    status: r ? "In Progress" : "Idea", slides: buildSlides(copies, templateId, brand),
     extras: r?.extras ?? EMPTY_EXTRAS, createdAt: now, updatedAt: now,
   };
   await saveProject(p);

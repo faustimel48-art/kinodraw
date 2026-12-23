@@ -49,6 +49,19 @@ download and restore, which is also how you move to another computer.
 | `lib/storage.ts` | Projects, uploads, backup |
 | `components/editor/` | The editor's interface |
 
+## Hook & Ideas
+
+The module under `/ideas`: ideas, hooks, ten angles on one topic, rewriting a hook, a library with collections, and an assistant.
+
+| Path | What |
+|---|---|
+| `lib/hooks-ideas/tasks.ts` | Every AI task: request, instructions, answer. Website and phone app share it |
+| `lib/hooks-ideas/store.ts` | Library (`hooklab`) and history (`hookruns`) |
+| `lib/hooks-ideas/targets.ts`, `handoff.ts` | Where an idea can be sent, and how it fills that module's form |
+| `components/hooks-ideas/` | The pages |
+
+The app never claims that something is trending: themes are only what the user notes herself. `npm run build && npm run test:ideas` tests the module, with a local stand-in for the AI service.
+
 ## Test
 
 `tests/e2e.mjs` walks through the whole app in demo mode. It needs Playwright with Chromium: `npm i --no-save playwright && npx playwright install chromium`,
