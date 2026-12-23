@@ -1,0 +1,55 @@
+# Bylunalistudio Carousel Studio
+
+Create Instagram carousels with AI, design them in a visual editor and export them as 1080 × 1350 px images.
+A personal tool for one person: there are no accounts.
+
+## Start
+
+Needs [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+cd carousel-studio
+npm install
+npm run build
+npm start          # http://localhost:3000
+```
+
+`npm run dev` starts it with live reload for development.
+
+## Connect the AI
+
+Without a key the app runs in a clearly marked **demo mode**: fixed sample texts that don't follow the topic.
+
+1. Create a key in the [Claude Console](https://platform.claude.com). Usage is billed there.
+2. Copy `.env.example` to `.env.local` and fill in `ANTHROPIC_API_KEY`.
+3. Restart the app. Settings shows whether it is connected.
+
+`ANTHROPIC_MODEL` selects another Claude model. The key is only read on the server.
+
+## Put it online
+
+Import the repository into Vercel, set the **root directory** to `carousel-studio`, and add the environment variables
+`ANTHROPIC_API_KEY` and `APP_PASSWORD`. The browser then asks for the password (any user name). Without `APP_PASSWORD` the AI stays locked there.
+
+## Where data is stored
+
+Projects, uploads and the Brand Kit are stored in the browser (IndexedDB), per device and per address. Settings has a backup
+download and restore, which is also how you move to another computer.
+
+## Code
+
+| Path | What |
+|---|---|
+| `lib/templates.ts` | The eight templates and how text flows into them |
+| `lib/render.ts` | Draws slides. Editor, thumbnails and export share it, so they always match |
+| `lib/editor.ts` | Editor state, undo, autosave |
+| `lib/prompt.ts` | Instructions for the AI |
+| `lib/ai.ts`, `app/api/` | Server side of the AI |
+| `lib/demo.ts` | Demo mode texts |
+| `lib/storage.ts` | Projects, uploads, backup |
+| `components/editor/` | The editor's interface |
+
+## Test
+
+`tests/e2e.mjs` walks through the whole app in demo mode. It needs Playwright with Chromium: `npm i --no-save playwright && npx playwright install chromium`,
+start the app without an API key, then `npm run test:e2e`.
