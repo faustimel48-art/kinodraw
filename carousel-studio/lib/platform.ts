@@ -8,7 +8,7 @@ export interface Status { mode: "ai" | "demo" | "locked"; model: string | null; 
 
 let db: Promise<IDBPDatabase> | null = null;
 function open() {
-  db ??= openDB("bylunalistudio", 3, {
+  db ??= openDB("bylunalistudio", 4, {
     upgrade(d) {
       for (const s of ["projects", "assets", "reels", "ideas", "hooks", "pillars", "strategies", "entries", "planideas", "hooklab", "hookruns", "repurpose"])
         if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
