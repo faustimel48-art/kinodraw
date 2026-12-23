@@ -47,7 +47,7 @@ export function ScheduleDialog({ p, pillars, onClose }: { p: RepurposeProject; p
           return (
             <li key={v.id} className="grid sm:grid-cols-[minmax(0,1fr)_200px_170px] items-center gap-3 py-3 border-b border-line">
               <label className="flex items-center gap-3 min-w-0"><input type="checkbox" className="w-4 h-4 shrink-0" checked={r.on} onChange={(e) => set(v.id, { on: e.target.checked })} /><I size={17} strokeWidth={1.7} className="text-roseink shrink-0" />
-                <span className="min-w-0"><span className="block font-semibold truncate">{v.title}</span><span className="hint">{v.links.some((l) => l.module === "calendar") ? "Added before" : formatOf(v.format).label}</span></span></label>
+                <span className="min-w-0"><span className="block font-semibold truncate">{v.title}</span><span className="hint block truncate">{v.links.some((l) => l.module === "calendar") ? "Added before" : Object.values(v.sections[0]?.fields ?? {}).find(Boolean) ?? formatOf(v.format).label}</span></span></label>
               <select className="field" aria-label={`Pillar for ${v.title}`} disabled={!r.on} value={r.pillarId} onChange={(e) => set(v.id, { pillarId: e.target.value })}><option value="">No pillar</option>{pillars.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <input type="date" className="field" aria-label={`Date for ${v.title}, ${dayName(dateOf(v.id))}`} disabled={!r.on} value={r.on ? dateOf(v.id) : ""} onChange={(e) => set(v.id, { date: e.target.value })} />
             </li>

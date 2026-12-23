@@ -86,9 +86,21 @@ try {
       assert.match(prompts.at(-1), /JSON Schema/); await h("Add all 12 to calendar").tap(); await g.getByRole("link", { name: "See the calendar" }).waitFor(); await d.p.waitForTimeout(300);
       assert.equal(rows("entries").length, 12); assert.equal(rows("pillars").length, 6); assert.equal(rows("strategies")[0].title, "KI Plan");
       await g.getByRole("link", { name: "Assistant", exact: true }).tap(); await h("What should I post this week?").tap(); await g.getByText("KI Antwort").waitFor(); assert.match(prompts.at(-1), /KI Plan/); assert.match(prompts.at(-1), /Beitrag 3/);
-      await h("Create Carousel").tap(); await g.getByText("Briefing taken from “Beitrag 99”").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Hook/ }).inputValue(), "Hook 99");
+      await h("Create Carousel").tap(); await g.getByText("Briefing taken from “Beitrag 99”").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Opening hook/ }).inputValue(), "Hook 99");
       await d.p.close();
       const e = await phone(where); await e.f.locator("nav:visible").getByText("Strategy", { exact: true }).tap(); await e.f.getByRole("heading", { name: "KI Plan" }).waitFor(); await e.p.close();
+    });
+    await step(`${tag}: a text becomes a carousel and a reel, and stays in the database`, async () => {
+      const rows = () => [...docs].filter(([k, v]) => k.startsWith("repurpose/") && !v.deleted).map(([, v]) => JSON.parse(v.json));
+      const d = await phone(where), g = d.f, h = (name) => g.getByRole("button", { name, exact: true });
+      await go(g, "Repurpose"); await g.getByRole("link", { name: "New project" }).first().tap();
+      await g.getByLabel("Original content").fill("Ein Ab-Preis hilft beiden Seiten.\nDie Kundin weiß, worauf sie sich einlässt."); await h("Generate variations").tap();
+      await g.getByRole("tab", { name: "Instagram Reel" }).waitFor(); await g.getByRole("tab", { name: "Instagram Carousel" }).waitFor(); await d.shot(`${tag}-9-repurpose`);
+      assert.ok(await g.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), "too wide");
+      await h("Shorten").tap(); await g.getByText("Shorten: done").waitFor(); await d.p.waitForTimeout(500);
+      const [r] = rows(); assert.deepEqual(r.variations.map((v) => v.format), ["carousel", "reel"]); assert.equal(r.understanding.message, "KI Kernaussage");
+      const n = saves.length; await h("Export").tap(); await g.getByRole("button", { name: "Download PDF" }).tap(); await g.getByText("PDF downloaded").waitFor(); assert.equal(saves.length, n + 1); assert.equal(saves[n].data.subarray(0, 4).toString(), "%PDF"); await g.getByRole("dialog").getByRole("button", { name: "Close" }).tap(); saves.length = n;
+      await d.p.close();
     });
     await step(`${tag}: photo`, async () => {
       await b("Images").tap(); const [fc] = await Promise.all([p.waitForEvent("filechooser"), b("Upload image").tap()]); await fc.setFiles(new URL("../public/bl-logo.png", import.meta.url).pathname);

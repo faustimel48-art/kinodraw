@@ -73,7 +73,7 @@ export function change(id: string, fn: (p: RepurposeProject) => RepurposeProject
   if (get().project?.id === id) {
     set({ project: { ...fn(get().project!), updatedAt: Date.now() }, saved: "saving" });
     clearTimeout(timer);
-    timer = setTimeout(flushRepurpose, 500);
+    timer = setTimeout(flushRepurpose, 300);
     return Promise.resolve();
   }
   return inOrder(async () => {
@@ -103,7 +103,8 @@ async function job(key: string, run: () => Promise<void>): Promise<boolean> {
   if (useJobs.getState().busy[key]) return false;
   dismissError(key);
   useJobs.setState((s) => ({ busy: { ...s.busy, [key]: true } }));
-  try { await run(); return true; } catch (e) {
+  // An AI result is written to disk at once instead of with the next autosave: a reload right after it must not lose it.
+  try { await run(); await flushRepurpose(); return true; } catch (e) {
     useJobs.setState((s) => ({ errors: { ...s.errors, [key]: e instanceof Error ? e.message : "Something went wrong. Try again." } }));
     return false;
   } finally {

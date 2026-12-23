@@ -35,7 +35,7 @@ export function Home() {
   const originalRow = (p: RepurposeProject) => (
     <li key={p.id} className="flex items-center gap-4 py-3 border-b border-line">
       <Link href={url(p)} className="min-w-0 flex-1 group">
-        <span className="block line-clamp-2 group-hover:underline underline-offset-4">{p.source.text.slice(0, 240)}</span>
+        <span className="line-clamp-2 group-hover:underline underline-offset-4">{p.source.text.slice(0, 600)}</span>
         <span className="hint">{SOURCES.find((s) => s.id === p.source.kind)?.label}, {day(p.createdAt)}</span>
       </Link>
       <Link href={`/repurpose/new?from=repurpose:${p.id}`} className="btn shrink-0">Use again</Link>
