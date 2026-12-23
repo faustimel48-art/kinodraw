@@ -24,7 +24,12 @@ async function phone(where) {
   await c.exposeFunction("__list", (s) => [...docs].filter(([k]) => k.startsWith(s + "/")).map(([, v]) => v));
   await c.exposeFunction("__up", (b64) => { const id = "b" + blobs.size; blobs.set(id, Buffer.from(b64, "base64")); return id; });
   await c.exposeFunction("__save", (name, b64) => { saves.push({ name, data: Buffer.from(b64, "base64") }); });
-  await c.exposeFunction("__ask", (p) => { prompts.push(p); const n = +(p.match(/exactly (\d+) slides/)?.[1] ?? 0);
+  await c.exposeFunction("__ask", (p) => { prompts.push(p);
+    const post = (i) => ({ title: `Beitrag ${i}`, topic: `Thema ${i}`, pillar: i % 2 ? "Expertise" : "Education", format: "Carousel", hook: `Hook ${i}`, keyMessage: "Kern", goal: "Trust", cta: "Save this post", purpose: "Zweck" });
+    if (/Write a content strategy/.test(p)) return { title: "KI Plan", summary: "Kurz", weeks: Array.from({ length: 4 }, (_, w) => ({ theme: `Thema ${w}`, focus: "Fokus", posts: [0, 1, 2].map((i) => post(w * 3 + i)) })) };
+    if (/^[^]*Develop exactly 3 content ideas/.test(p)) return { ideas: [1, 2, 3].map((i) => ({ title: `Idee ${i}`, description: "D", topic: "T", audience: ["PMU Artists"], pillar: "Expertise", format: "Reel", goal: "Trust", hook: `Ideen-Hook ${i}`, cta: "C", angle: "Common mistakes" })) };
+    if (/Her message:/.test(p)) return { reply: "KI Antwort", posts: [post(99)] };
+    const n = +(p.match(/exactly (\d+) slides/)?.[1] ?? 0);
     return n ? { slides: Array.from({ length: n }, (_, i) => ({ kind: "value", headline: `Überschrift ${i + 1}`, body: `Text ${i + 1}` })), title: "KI Titel", caption: "Cap", altCaption: "Alt", cta: "C", hashtags: ["pmu"], keywords: ["k"], firstComment: "F" } : { headline: "Neuer Hook", body: "Neu" }; });
   await c.addInitScript(() => {
     const b64 = async (b) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
@@ -54,7 +59,7 @@ try {
     const b = (name) => f.getByRole("button", { name, exact: true });
     await step(`${tag}: home, no sideways scrolling`, async () => {
       await f.getByRole("heading", { name: "Welcome to your studio" }).waitFor(); await p.waitForTimeout(700); await shot(`${tag}-1-home`);
-      for (const n of ["Ideas", "Templates", "Brand", "Settings", "Projects", "Create"]) { await f.locator("nav").getByText(n, { exact: true }).last().tap(); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
+      for (const n of ["Ideas", "Templates", "Brand", "Settings", "Projects", "Create"]) { if (["Templates", "Brand", "Settings", "Projects"].includes(n)) await f.getByRole("button", { name: "More", exact: true }).tap(); await f.locator("nav").getByText(n, { exact: true }).last().tap(); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
     });
     await step(`${tag}: Claude writes the carousel`, async () => {
       await f.getByLabel("Topic").fill("Mehr Buchungen"); await shot(`${tag}-2-create`);
@@ -68,6 +73,25 @@ try {
       await b("AI").tap(); await b("Generate a stronger hook").tap(); await f.getByText("Slide 1 rewritten").waitFor(); await p.waitForTimeout(700);
       assert.equal(T(project().slides[0], "headline"), "Neuer Hook"); assert.equal(T(project().slides[1], "headline"), "Überschrift 2");
       await b("AI").tap(); await b("Move slide down").tap(); await p.waitForTimeout(700); assert.equal(T(project().slides[1], "headline"), "Neuer Hook");
+    });
+    await step(`${tag}: Claude plans, the plan is in the database, the assistant answers`, async () => {
+      const rows = (k) => [...docs].filter(([d, v]) => d.startsWith(k + "/") && !v.deleted).map(([, v]) => JSON.parse(v.json));
+      const d = await phone(where), g = d.f, h = (name) => g.getByRole("button", { name, exact: true });
+      await g.locator("nav").getByText("Strategy", { exact: true }).tap(); await g.getByRole("link", { name: "Create content plan" }).first().tap();
+      await g.getByLabel("Campaign or monthly focus").fill("Mehr Anfragen"); await h("Generate 12 posts").tap(); await g.getByRole("heading", { name: "KI Plan" }).waitFor(); await d.shot(`${tag}-8-plan`);
+      assert.match(prompts.at(-1), /JSON Schema/); await h("Add all 12 to calendar").tap(); await g.getByRole("link", { name: "See the calendar" }).waitFor(); await d.p.waitForTimeout(300);
+      assert.equal(rows("entries").length, 12); assert.equal(rows("pillars").length, 6); assert.equal(rows("strategies")[0].title, "KI Plan");
+      await g.getByRole("link", { name: "Assistant", exact: true }).tap(); await h("What should I post this week?").tap(); await g.getByText("KI Antwort").waitFor(); assert.match(prompts.at(-1), /KI Plan/); assert.match(prompts.at(-1), /Beitrag 3/);
+      await h("Create Carousel").tap(); await g.getByText("Briefing taken from “Beitrag 99”").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Hook/ }).inputValue(), "Hook 99");
+      await d.p.close();
+      const e = await phone(where); await e.f.locator("nav").getByText("Strategy", { exact: true }).tap(); await e.f.getByRole("heading", { name: "KI Plan" }).waitFor(); await e.p.close();
+    });
+    await step(`${tag}: Hook & Ideas: Claude writes ideas, saving reaches the database, one opens in the studio`, async () => {
+      const d = await phone(where), g = d.f, h = (name) => g.getByRole("button", { name, exact: true });
+      await g.locator("nav").getByText("Ideas", { exact: true }).tap(); await g.getByRole("link", { name: "Generate Ideas" }).first().tap(); await g.getByLabel("Number of ideas").selectOption("3"); await h("Generate Ideas").tap();
+      await g.getByText("Ideen-Hook 3").waitFor(); assert.match(prompts.at(-1), /content strategist/); await d.shot(`${tag}-9-ideas`);
+      await h("Create Carousel").first().tap(); await g.getByText("in Hook & Ideas").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Hook/ }).inputValue(), "Ideen-Hook 1"); await d.p.waitForTimeout(300);
+      assert.ok([...docs].some(([k, v]) => k.startsWith("hooklab/") && /Ideen-Hook 1/.test(v.json))); await d.p.close();
     });
     await step(`${tag}: photo`, async () => {
       await b("Images").tap(); const [fc] = await Promise.all([p.waitForEvent("filechooser"), b("Upload image").tap()]); await fc.setFiles(new URL("../public/bl-logo.png", import.meta.url).pathname);

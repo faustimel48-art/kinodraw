@@ -6,8 +6,9 @@ import { useState } from "react";
 import { Confirm, Modal, Select, toast } from "@/components/ui";
 import { errorText } from "@/lib/hooks";
 import { FORMATS, GOALS } from "@/lib/hooks-ideas/options";
-import { deleteRow, duplicateItem, getItem, saveCollection, saveItem, usePillars, type Library } from "@/lib/hooks-ideas/store";
+import { addToStrategy, deleteRow, duplicateItem, getItem, saveCollection, saveItem, usePillars, type Library } from "@/lib/hooks-ideas/store";
 import { TARGETS } from "@/lib/hooks-ideas/targets";
+import { today } from "@/lib/strategy/dates";
 import type { Item } from "@/lib/hooks-ideas/types";
 import { Audience } from "./Frame";
 
@@ -16,7 +17,7 @@ export function ItemCard({ item, lib, reload }: { item: Item; lib: Library; relo
   const router = useRouter();
   const saved = lib.items.find((x) => x.id === item.id);
   const i = saved ?? item;
-  const [dialog, setDialog] = useState<"" | "edit" | "delete">("");
+  const [dialog, setDialog] = useState<"" | "edit" | "delete" | "strategy">("");
   const act = async (run: () => Promise<unknown>, done = "") => { try { await run(); if (done) toast(done); reload(); } catch (e) { toast(errorText(e), true); } };
   const hookOnly = i.kind === "hook";
   const meta = [i.format, i.goal, i.pillar, i.audience.join(", ")].filter(Boolean);
@@ -53,7 +54,7 @@ export function ItemCard({ item, lib, reload }: { item: Item; lib: Library; relo
       <div className="flex flex-wrap lg:flex-col content-start gap-x-5 gap-y-1 lg:border-l border-line lg:pl-6 [&>*]:py-1 [&>*]:text-left [&>*]:underline-offset-4">
         {TARGETS.map((t) => (
           <button key={t.id} className="font-semibold hover:underline" onClick={async () => {
-            try { if (!saved) await saveItem(i); router.push(t.href(i.id)); } catch (e) { toast(errorText(e), true); }
+            try { if (!saved) { await saveItem(i); if (!t.href) reload(); } if (t.href) router.push(t.href(i.id)); else setDialog("strategy"); } catch (e) { toast(errorText(e), true); }
           }}>{t.label}</button>
         ))}
         <span className="lg:mt-2 flex flex-wrap lg:flex-col gap-x-5 gap-y-2 text-soft [&>a:hover]:text-mocha [&>a:hover]:underline underline-offset-4">
@@ -62,9 +63,30 @@ export function ItemCard({ item, lib, reload }: { item: Item; lib: Library; relo
           <button className="text-left hover:underline hover:text-mocha" onClick={async () => { try { if (!saved) await saveItem(i); router.push(`/ideas/assistant?item=${i.id}`); } catch (e) { toast(errorText(e), true); } }}>Ask the assistant</button>
         </span>
       </div>
+      {dialog === "strategy" && <AddToStrategy item={i} onClose={() => setDialog("")} onDone={reload} />}
       {dialog === "edit" && <EditItem item={i} isSaved={!!saved} lib={lib} onClose={() => setDialog("")} onSaved={reload} />}
       {dialog === "delete" && <Confirm title={hookOnly ? "Delete hook?" : "Delete idea?"} text={`“${hookOnly ? i.hook : i.title}” and its notes will be gone from your library.`} action="Delete" onClose={() => setDialog("")} onYes={() => act(() => deleteRow(i.id), "Deleted")} />}
     </article>
+  );
+}
+
+function AddToStrategy({ item, onClose, onDone }: { item: Item; onClose: () => void; onDone: () => void }) {
+  const [date, setDate] = useState(today());
+  const [busy, setBusy] = useState(false);
+  const before = item.sent.some((s) => s.to === "strategy");
+  const add = async (day: string) => {
+    setBusy(true);
+    try { await addToStrategy(item, day); toast(day ? "Added to your calendar" : "Added to the planner’s ideas"); onDone(); onClose(); } catch (e) { toast(errorText(e), true); setBusy(false); }
+  };
+  return (
+    <Modal title="Add to Content Strategy" onClose={onClose}>
+      {before && <p className="mb-4">This is already in your strategy. Adding it again creates a second entry.</p>}
+      <form onSubmit={(e) => { e.preventDefault(); if (date) add(date); }} className="flex items-end gap-2">
+        <label className="block flex-1"><span className="label">Post on</span><input type="date" required className="field" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <button type="submit" className="btn btn-main !min-h-[42px]" disabled={busy || !date}>Add to calendar</button>
+      </form>
+      <button className="btn mt-5" disabled={busy} onClick={() => add("")}>No date yet, add to planner ideas</button>
+    </Modal>
   );
 }
 

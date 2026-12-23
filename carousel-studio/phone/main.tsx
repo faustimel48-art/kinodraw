@@ -5,6 +5,7 @@ import Brand from "../app/brand/page";
 import Dashboard from "../app/page";
 import Settings from "../app/settings/page";
 import Templates from "../app/templates/page";
+import Strategy from "../app/strategy/page";
 import { CreateForm } from "../components/CreateForm";
 import { Editor } from "../components/editor/Editor";
 import { Assistant } from "../components/hooks-ideas/Assistant";
@@ -19,7 +20,7 @@ import { usePathname } from "./shims/navigation";
 const PAGES: Record<string, React.ComponentType> = {
   "/ideas": Overview, "/ideas/generate": () => <Generate kind="ideas" />, "/ideas/hooks": () => <Generate kind="hooks" />, "/ideas/angles": () => <Generate kind="angles" />,
   "/ideas/improve": Improve, "/ideas/library": IdeaLibrary, "/ideas/assistant": Assistant,
-  "/": Dashboard, "/create": CreateForm, "/projects": Library, "/templates": Templates, "/brand": Brand, "/settings": Settings,
+  "/": Dashboard, "/create": CreateForm, "/strategy": Strategy, "/projects": Library, "/templates": Templates, "/brand": Brand, "/settings": Settings,
 };
 
 function App() {

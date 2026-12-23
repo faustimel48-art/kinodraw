@@ -11,7 +11,7 @@ fs.mkdirSync(OUT, { recursive: true });
 /* ---- the AI service ---- */
 const prompts = [], systems = [];
 let fail = 0;
-const idea = (n, extra = {}) => ({ title: `Titel ${n}`, description: `Beschreibung ${n}`, topic: "Terminbuchung", audience: ["PMU artists"], pillar: "website design", format: "Reels", goal: "trust", hook: `KI-Hook ${n}`, cta: `CTA ${n}`, angle: "Common mistakes", ...extra });
+const idea = (n, extra = {}) => ({ title: `Titel ${n}`, description: `Beschreibung ${n}`, topic: "Terminbuchung", audience: ["PMU artists"], pillar: "expertise", format: "Reels", goal: "trust", hook: `KI-Hook ${n}`, cta: `CTA ${n}`, angle: "Common mistakes", ...extra });
 function answer(p) {
   const n = +(p.match(/exactly (\d+)/)?.[1] ?? 0), many = (f) => Array.from({ length: n }, (_, i) => f(i + 1));
   if (/content ideas\./.test(p) && /^Develop/.test(p)) return { ideas: many((i) => idea(i)) };
@@ -56,7 +56,7 @@ async function group(name, viewport, body) {
   await context.close();
 }
 
-const demo = () => group("demo", { width: 1440, height: 900 }, async ({ page, step, btn, shot, items, card, icon, toast }) => {
+const demo = () => group("demo", { width: 1440, height: 900 }, async ({ page, step, btn, shot, rows, items, card, icon, toast }) => {
   await step("overview, empty", async () => { await page.goto(DEMO); await page.locator("aside").getByRole("link", { name: "Hook & Ideas" }).click(); await page.getByRole("heading", { name: "Hook & Ideas" }).waitFor(); await page.waitForTimeout(600); await shot("01-empty", true); });
   await step("sample ideas are marked and survive a reload", async () => {
     await page.getByRole("link", { name: "Generate Ideas" }).first().click(); await page.getByLabel("Number of ideas").selectOption("5"); await btn("Generate Ideas").click();
@@ -92,11 +92,18 @@ const demo = () => group("demo", { width: 1440, height: 900 }, async ({ page, st
   });
   await step("Create Carousel carries topic, audience, goal, CTA and hook", async () => {
     await page.goto(`${DEMO}/ideas/library`); const c = page.locator("article", { hasText: "Mein eigener Hook" }); const it = (await items()).find((i) => i.hook === "Mein eigener Hook");
-    await icon(c, "Create Carousel").click(); await page.getByLabel("Opening hook (optional)").waitFor();
-    assert.equal(await page.getByLabel("Opening hook (optional)").inputValue(), "Mein eigener Hook"); const topic = await page.getByLabel(/^Topic/).inputValue(); assert.ok(topic.includes(it.title) && topic.includes(it.description) && topic.includes("Bis Freitag")); assert.equal(await page.getByRole("textbox", { name: "Custom CTA" }).inputValue(), it.cta); await shot("06-carousel");
+    await icon(c, "Create Carousel").click(); await page.getByText("in Hook & Ideas").waitFor();
+    assert.equal(await page.getByRole("textbox", { name: /^Hook/ }).inputValue(), "Mein eigener Hook"); const topic = await page.getByLabel(/^Topic/).inputValue(); assert.ok(topic.includes(it.title) && topic.includes("Bis Freitag")); assert.equal(await page.getByRole("textbox", { name: "Key message" }).inputValue(), it.description); assert.equal(await page.getByRole("textbox", { name: "Custom CTA" }).inputValue(), it.cta); await shot("06-carousel");
     await btn("Generate My Carousel").click(); await page.getByTestId("stage").waitFor(); await page.waitForTimeout(500);
     const p = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("bylunalistudio"); r.onsuccess = () => { const q = r.result.transaction("projects").objectStore("projects").getAll(); q.onsuccess = () => ok(q.result[0]); }; }));
-    assert.equal(p.slides[0].els.find((e) => e.role === "headline").text, "Mein eigener Hook"); const after = (await items()).find((i) => i.id === it.id); assert.ok(after.used); assert.equal(after.sent[0].to, "carousel");
+    assert.equal(p.slides[0].els.find((e) => e.role === "headline").text, "Mein eigener Hook"); const after = (await items()).find((i) => i.id === it.id); assert.ok(after.used); assert.equal(after.sent[0].to, "carousel"); assert.equal(p.source.type, "lab");
+    await page.getByRole("link", { name: "Open idea" }).click(); await card().getByText("Mein eigener Hook").waitFor(); assert.equal(await page.locator("article").count(), 1); await card().getByText("Used: Carousel Studio").waitFor();
+  });
+  await step("Add to Content Strategy: on a day, and without one", async () => {
+    await icon(card(), "Add to Content Strategy").click(); await page.getByLabel("Post on").fill("2027-01-11"); await shot("12-strategy"); await btn("Add to calendar").click(); await toast("Added to your calendar"); await card().getByText("Used: Carousel Studio, Content Strategy").waitFor();
+    const it = (await items()).find((i) => i.hook === "Mein eigener Hook"), [e] = await rows("entries"); const pillar = (await rows("pillars")).find((p) => p.id === e.pillarId);
+    assert.deepEqual([e.date, e.hook, e.title, e.keyMessage, e.cta, pillar.name], ["2027-01-11", it.hook, it.title, it.description, it.cta, it.pillar]);
+    await icon(card(), "Add to Content Strategy").click(); await page.getByText(/already in your strategy/).waitFor(); await btn("No date yet, add to planner ideas").click(); await toast("Added to the planner"); assert.equal((await rows("planideas")).length, 1);
   });
   await step("without AI, rewriting and assistant say so", async () => { await page.goto(`${DEMO}/ideas/improve`); await page.getByText(/Demo mode can’t rewrite/).waitFor(); assert.ok(await btn("Make it shorter").isDisabled()); await page.goto(`${DEMO}/ideas/assistant`); await page.getByText(/runs in demo mode/).waitFor(); assert.ok(await btn("Send").isDisabled()); });
   await step("backup carries the library", async () => {
@@ -110,7 +117,7 @@ const real = () => group("ai", { width: 1440, height: 900 }, async ({ page, step
     await page.goto(`${AI}/brand`); await page.getByLabel("Your voice in your own words").fill("Ich sage nie Kundschaft"); await btn("Save Brand Kit").click(); await toast("Brand Kit saved");
     await page.goto(`${AI}/ideas/generate`); await page.getByLabel(/^Topic/).fill("Terminbuchung"); await page.getByLabel("Number of ideas").selectOption("20"); await btn("Generate Ideas").click(); await card(19).waitFor();
     assert.match(prompts.at(-1), /Ich sage nie Kundschaft/); assert.match(prompts.at(-1), /Topic or keyword: Terminbuchung/); assert.match(systems.at(-1), /content strategist/);
-    await icon(card(), "Save Idea").click(); await card().getByText("Saved", { exact: true }).waitFor(); const [i] = await items(); assert.deepEqual([i.format, i.goal, i.pillar, i.audience[0], i.demo], ["Reel", "Trust", "Website Design", "PMU Artists", undefined]);
+    await icon(card(), "Save Idea").click(); await card().getByText("Saved", { exact: true }).waitFor(); const [i] = await items(); assert.deepEqual([i.format, i.goal, i.pillar, i.audience[0], i.demo], ["Reel", "Trust", "Expertise", "PMU Artists", undefined]);
   });
   await step("next generation avoids what exists", async () => { await btn("Generate Ideas").click(); await page.waitForTimeout(800); assert.match(prompts.at(-1), /already has these[^]*Titel 1/); });
   await step("an AI error is shown, the form stays", async () => { fail = 1; await page.goto(`${AI}/ideas/hooks`); await page.getByLabel(/^Topic/).fill("Website am Handy"); await btn("Generate Hooks").click(); await page.getByText(/rate limit/).waitFor(); assert.equal(await page.getByLabel(/^Topic/).inputValue(), "Website am Handy"); });

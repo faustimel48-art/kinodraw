@@ -101,9 +101,14 @@ export interface Brief {
   cta: string;
   customCta?: string;
   language: Lang;
-  /** A finished opening line that goes on slide 1 word for word. */
+  /** From the content planner or Hook & Ideas. The hook goes on slide 1 word for word. */
   hook?: string;
+  keyMessage?: string;
+  pillar?: string;
 }
+
+/** The calendar entry or idea something was made from. */
+export interface Source { type: "entry" | "idea" | "lab"; id: string }
 
 export interface Project {
   id: string;
@@ -114,6 +119,7 @@ export interface Project {
   slides: Slide[];
   extras: Extras;
   demo?: boolean;
+  source?: Source;
   createdAt: number;
   updatedAt: number;
 }
@@ -132,6 +138,8 @@ export interface BrandKit {
   logoOnCta: boolean;
   /** Her own words on how she sounds. */
   voice?: string;
+  /** Who the studio is for and what it stands for. Context for the planner's AI. */
+  positioning: string;
 }
 
 export const uid = () => crypto.randomUUID().slice(0, 8);

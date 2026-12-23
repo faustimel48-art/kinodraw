@@ -1,3 +1,4 @@
+import { z } from "zod";
 import logo from "../public/bl-logo.png";
 import { demoGenerate, demoRegenerate } from "../lib/demo";
 import { toResult } from "../lib/generated";
@@ -5,6 +6,7 @@ import * as ideas from "../lib/hooks-ideas/tasks";
 import type { Status, StoreName } from "../lib/platform";
 import { generatePrompt, regeneratePrompt, SYSTEM } from "../lib/prompt";
 import { GeneratedSchema, RegeneratedSchema } from "../lib/schemas";
+import { taskNamed } from "../lib/strategy/tasks";
 import type { Brief, SlideCopy } from "../lib/types";
 import * as local from "@web/platform";
 
@@ -79,7 +81,7 @@ function sync(s: StoreName) {
       const remote = new Map<string, Row>(snap.docs.map((x: { data(): Row }) => { const r = x.data(); return [r.id, r]; }));
       const mine = s === "kv" ? [] : await device.getAll<{ id: string }>(s);
       const have = new Map(mine.map((v) => [v.id, v]));
-      if (s === "kv") { const b = await device.get<object>("kv", "brand"); if (b) have.set("brand", b as { id: string }); }
+      if (s === "kv") for (const k of ["brand", "planner"]) { const b = await device.get<object>("kv", k); if (b) have.set(k, b as { id: string }); }
       await Promise.all([...remote.values()].map(async (r) => {
         const m = have.get(r.id);
         if (m && stamp(m) >= r.at) return;
@@ -131,30 +133,45 @@ const MESSAGE: Record<string, string> = {
   refused: "Claude declined this topic. Rephrase it and try again.",
 };
 
-const failed = (e: unknown) => new Error(MESSAGE[(e as { code?: string }).code ?? ""] ?? "Claude didn’t finish the text. Try again.");
+async function askClaude(prompt: string): Promise<unknown> {
+  try {
+    return await (await sample).json(prompt, { cache: false });
+  } catch (e) {
+    throw new Error(MESSAGE[(e as { code?: string }).code ?? ""] ?? "Claude didn’t finish the text. Try again.");
+  }
+}
 
 async function ideasApi(body: unknown) {
-  const ask = await sample, r = ideas.RequestSchema.parse(body);
-  if (!ask) { const d = ideas.demo(r); if ("error" in d) throw new Error(d.error); return d; }
-  const raw = await ask.json(`${ideas.SYSTEM}\n\n---\n\n${ideas.prompt(r)}\n\nReply with only one JSON object, no other text:\n${ideas.FORMAT[r.task]}\nInside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`, { cache: false }).catch((e: unknown) => { throw failed(e); });
+  const r = ideas.RequestSchema.parse(body);
+  if (!(await sample)) { const d = ideas.demo(r); if ("error" in d) throw new Error(d.error); return d; }
+  const raw = await askClaude(`${ideas.SYSTEM}\n\n---\n\n${ideas.prompt(r)}\n\nReply with only one JSON object, no other text:\n${ideas.FORMAT[r.task]}\nInside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
   const p = ideas.outputSchema(r.task).safeParse(raw);
   if (!p.success) throw new Error("Claude’s answer was incomplete. Try again, or ask for fewer at once.");
   return ideas.finish(r, p.data);
 }
 
+/** The planner's AI tasks, defined once for website and phone. */
+async function runTask(name: string, body: unknown) {
+  const task = taskNamed(name), input = task?.input.safeParse(body);
+  if (!task || !input?.success) throw new Error("Some details are missing or too long. Check the fields and try again.");
+  if (!(await sample)) return { demo: true, ...task.demo(input.data) };
+  const raw = await askClaude(`${task.system}\n\n---\n\n${task.prompt(input.data)}\n\nReply with only one JSON object, no other text, that matches this JSON Schema:
+${JSON.stringify(z.toJSONSchema(task.output))}
+Inside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
+  const r = task.output.safeParse(raw);
+  if (!r.success) throw new Error("Claude’s answer was incomplete. Try again.");
+  return { demo: false, ...(r.data as object) };
+}
+
 export async function api<T>(path: string, body: unknown): Promise<T> {
-  if (path === "/api/ideas") return ideasApi(body) as T;
+  if (path.startsWith("/api/strategy/")) return (await runTask(path.slice(14), body)) as T;
+  if (path === "/api/ideas") return (await ideasApi(body)) as T;
   const ask = await sample;
   const gen = path === "/api/generate";
   const brief = body as Brief, re = body as { brief: Brief; slides: SlideCopy[]; index: number; instruction: string };
   if (!ask) return { demo: true, ...(gen ? demoGenerate(brief) : demoRegenerate(re.brief, re.slides, re.index, re.instruction)) } as T;
   const prompt = gen ? generatePrompt(brief) : regeneratePrompt(re.brief, re.slides, re.index, re.instruction);
-  let raw: unknown;
-  try {
-    raw = await ask.json(`${SYSTEM}\n\n---\n\n${prompt}\n\n${FORMAT[path as keyof typeof FORMAT]}`, { cache: false });
-  } catch (e) {
-    throw failed(e);
-  }
+  const raw = await askClaude(`${SYSTEM}\n\n---\n\n${prompt}\n\n${FORMAT[path as keyof typeof FORMAT]}`);
   if (gen) {
     const r = GeneratedSchema.safeParse(raw);
     if (r.success && r.data.slides.length >= 5) return toResult(r.data) as T;

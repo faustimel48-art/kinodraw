@@ -30,7 +30,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className="p-6">
         <div className="flex items-center justify-between gap-4 mb-5">
           <h2 className="text-2xl">{title}</h2>
-          <button className="btn btn-icon" onClick={onClose} aria-label="Close"><X size={19} /></button>
+          <button type="button" className="btn btn-icon" onClick={onClose} aria-label="Close"><X size={19} /></button>
         </div>
         {children}
       </div>
@@ -76,7 +76,7 @@ export function ColorField({ label, value, swatches, onChange }: { label: string
       <span className="label">{label}</span>
       <div className="flex items-center gap-2 flex-wrap">
         {swatches.map((c, i) => (
-          <button key={i} onClick={() => onChange(c)} aria-label={`${label} ${c}`} aria-pressed={c.toLowerCase() === value.toLowerCase()} style={{ background: c }}
+          <button type="button" key={i} onClick={() => onChange(c)} aria-label={`${label} ${c}`} aria-pressed={c.toLowerCase() === value.toLowerCase()} style={{ background: c }}
             className="w-8 h-8 rounded-full border border-mocha/25 aria-pressed:ring-2 aria-pressed:ring-mocha aria-pressed:ring-offset-2" />
         ))}
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: custom colour`} className="w-9 h-9 bg-transparent" />
