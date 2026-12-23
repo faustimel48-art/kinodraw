@@ -5,6 +5,7 @@ import { useState } from "react";
 import { formatLabel, REEL_STATUSES } from "@/lib/reel/options";
 import { duplicateReel, put, remove } from "@/lib/reel/store";
 import type { Reel, ReelStatus } from "@/lib/reel/types";
+import { followReel } from "@/lib/strategy/handoff";
 import { Confirm, toast } from "../ui";
 import { ExportDialog } from "./ExportDialog";
 import { DemoTag, Frame } from "./parts";
@@ -22,7 +23,7 @@ export function ReelRow({ r, onChange }: { r: Reel; onChange: () => void }) {
         <p className="hint mt-1">{r.brief.category}, {formatLabel(r.brief.format)}, {r.brief.length} s{r.publishDate && `, planned for ${shortDay(r.publishDate)}`}</p>
         {r.demo && <p className="mt-1.5"><DemoTag /></p>}
       </div>
-      <select className="field !w-40" aria-label={`Status of ${r.title}`} value={r.status} onChange={async (e) => { await put("reels", { ...r, status: e.target.value as ReelStatus, updatedAt: Date.now() }); onChange(); }}>
+      <select className="field !w-40" aria-label={`Status of ${r.title}`} value={r.status} onChange={async (e) => { const next = { ...r, status: e.target.value as ReelStatus, updatedAt: Date.now() }; await put("reels", next); await followReel(next); onChange(); }}>
         {REEL_STATUSES.map((s) => <option key={s}>{s}</option>)}
       </select>
       <div className="flex">

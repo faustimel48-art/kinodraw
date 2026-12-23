@@ -6,7 +6,7 @@ import { useState } from "react";
 import { IDEA_STATUSES } from "@/lib/strategy/data";
 import { today } from "@/lib/strategy/dates";
 import { STARTERS } from "@/lib/strategy/starters";
-import { duplicate, newContent, newEntry, newIdea, remove, save, usePlanner } from "@/lib/strategy/store";
+import { duplicate, newContent, newIdea, remove, save, scheduleIdea, usePlanner } from "@/lib/strategy/store";
 import type { Idea } from "@/lib/strategy/types";
 import { Confirm } from "../ui";
 import { attempt, Empty, Filters, FormatTag, matches, NO_FILTER, PillarTag, StatusTag } from "./parts";
@@ -22,8 +22,7 @@ export function Ideas() {
     return matches(i, filter) && (!fav || i.favorite) && words.every((w) => text.includes(w));
   });
   async function schedule(i: Idea) {
-    const e = { ...newEntry(today(), i), projectId: i.projectId, reelId: i.reelId };
-    if (await attempt(async () => { await save("entries", e); if (i.status === "New") await save("ideas", { ...i, status: "Scheduled" }); }, "Added to today. Pick the date you want.")) router.push(plannerUrl("calendar", { entry: e.id }));
+    await attempt(async () => { const e = await scheduleIdea(i, today()); router.push(plannerUrl("calendar", { entry: e.id })); }, "Added to today. Pick the date you want.");
   }
   const starters = () => attempt(() => save("ideas", ...STARTERS[brand!.language].map(({ pillar, ...s }) => newIdea(newContent({ ...s, pillarId: pillars.some((p) => p.id === pillar) ? pillar : pillars[0]?.id ?? "" })))), "12 ideas added");
   return (

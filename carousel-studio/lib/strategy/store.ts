@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { api, store } from "@/lib/platform";
+import type { Reel } from "../reel/types";
 import { getBrand, listProjects } from "../storage";
 import { uid, type BrandKit, type Project } from "../types";
 import { contentOf, DEFAULT_PILLARS, EMPTY_CONTENT } from "./data";
@@ -14,11 +15,11 @@ const storeOf = (k: Kind) => (k === "ideas" ? "planideas" : k);
 interface State {
   phase: "loading" | "ready" | "error";
   pillars: Pillar[]; strategies: Strategy[]; entries: Entry[]; ideas: Idea[];
-  projects: Project[];
+  projects: Project[]; reels: Reel[];
   settings: PlannerSettings;
   brand: BrandKit | null;
 }
-export const usePlanner = create<State>(() => ({ phase: "loading", pillars: [], strategies: [], entries: [], ideas: [], projects: [], settings: { monthlyGoal: 12 }, brand: null }));
+export const usePlanner = create<State>(() => ({ phase: "loading", pillars: [], strategies: [], entries: [], ideas: [], projects: [], reels: [], settings: { monthlyGoal: 12 }, brand: null }));
 const { getState: get, setState: set } = usePlanner;
 
 const ORDER: { [K in Kind]: (a: Collections[K], b: Collections[K]) => number } = {
@@ -30,9 +31,9 @@ const ORDER: { [K in Kind]: (a: Collections[K], b: Collections[K]) => number } =
 
 export async function loadPlanner() {
   try {
-    const [pillars, strategies, entries, ideas, saved, projects, brand] = await Promise.all([
+    const [pillars, strategies, entries, ideas, saved, projects, brand, reels] = await Promise.all([
       store.getAll<Pillar>("pillars"), store.getAll<Strategy>("strategies"), store.getAll<Entry>("entries"), store.getAll<Idea>("planideas"),
-      store.get<PlannerSettings>("kv", "planner"), listProjects(), getBrand(),
+      store.get<PlannerSettings>("kv", "planner"), listProjects(), getBrand(), store.getAll<Reel>("reels"),
     ]);
     const settings = { monthlyGoal: 12, ...saved };
     // The suggested pillars are added once; deleting them all is respected.
@@ -41,17 +42,27 @@ export async function loadPlanner() {
       pillars.push(...DEFAULT_PILLARS);
     }
     if (!settings.seeded) { settings.seeded = true; await store.put("kv", "planner", settings); }
-    set({ phase: "ready", pillars: pillars.sort(ORDER.pillars), strategies: strategies.sort(ORDER.strategies), entries: entries.sort(ORDER.entries), ideas: ideas.sort(ORDER.ideas), settings, projects, brand });
+    set({ phase: "ready", pillars: pillars.sort(ORDER.pillars), strategies: strategies.sort(ORDER.strategies), entries: entries.sort(ORDER.entries), ideas: ideas.sort(ORDER.ideas), settings, projects, reels, brand });
   } catch (e) {
     console.error(e);
     set({ phase: "error" });
   }
 }
 
+/** Changes a carousel or reel where it is stored now, not as it was when the planner opened. */
+async function change<T extends { id: string; updatedAt: number }>(kind: "projects" | "reels", id: string | undefined, fn: (x: T) => T) {
+  const old = id ? await store.get<T>(kind, id) : undefined, next = old && fn(old);
+  if (!next || next === old) return;
+  const done = { ...next, updatedAt: Date.now() };
+  await store.put(kind, done.id, done);
+  set({ [kind]: (get()[kind] as unknown as T[]).map((x) => (x.id === done.id ? done : x)) } as Partial<State>);
+}
+
 /** Stores items (new or changed) and shows them. Throws when the browser refuses, so callers can say so. */
 export async function save<K extends Kind>(kind: K, ...items: Collections[K][]) {
   const now = Date.now(), next = items.map((i) => ({ ...i, updatedAt: now }));
   for (const i of next) await store.put(storeOf(kind), i.id, i);
+  if (kind === "entries") for (const e of next as unknown as Entry[]) await change<Reel>("reels", e.reelId, (r) => (r.source?.id === e.id && r.publishDate !== e.date ? { ...r, publishDate: e.date } : r));
   const ids = new Set(next.map((i) => i.id)), old = get()[kind] as Collections[K][];
   set({ [kind]: [...old.filter((i) => !ids.has(i.id)), ...next].sort(ORDER[kind]) } as Partial<State>);
 }
@@ -81,14 +92,22 @@ export const duplicateStrategy = (s: Strategy): Strategy => ({ ...s, ...fresh(),
 /** Falls back to the newest one, e.g. after the current strategy was deleted. */
 export const currentStrategy = (s: State) => s.strategies.find((x) => x.id === s.settings.strategyId) ?? s.strategies[0];
 
-/** Marks an entry as published, together with the carousel made from it. */
+/** Marks an entry as published, together with what was made from it. */
 export async function publish(e: Entry) {
   await save("entries", { ...e, status: "Published" });
-  const p = get().projects.find((x) => x.id === e.projectId);
-  if (!p || p.status === "Published") return;
-  const done: Project = { ...p, status: "Published", updatedAt: Date.now() };
-  await store.put("projects", p.id, done);
-  set({ projects: get().projects.map((x) => (x.id === p.id ? done : x)) });
+  await change<Project>("projects", e.projectId, (p) => ({ ...p, status: "Published" }));
+  await change<Reel>("reels", e.reelId, (r) => ({ ...r, status: "Published" }));
+}
+
+/** Gives an idea a date. A carousel or reel already made from it belongs to the entry from then on. */
+export async function scheduleIdea(i: Idea, date: string): Promise<Entry> {
+  const { projects, reels } = get(), projectId = projects.find((p) => p.id === i.projectId && p.source?.id === i.id)?.id, reelId = reels.find((r) => r.id === i.reelId && r.source?.id === i.id)?.id;
+  const e: Entry = { ...newEntry(date, i), projectId, reelId, status: projectId || reelId ? "In Progress" : "Planned" }, source = { type: "entry" as const, id: e.id };
+  await change<Project>("projects", projectId, (p) => ({ ...p, source }));
+  await change<Reel>("reels", reelId, (r) => ({ ...r, source }));
+  await save("entries", e);
+  if (i.status === "New") await save("ideas", { ...i, status: "Scheduled" });
+  return e;
 }
 
 /* ---- AI ---- */

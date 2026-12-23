@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useBrand, useStatus } from "@/lib/hooks";
@@ -7,6 +8,7 @@ import { store } from "@/lib/platform";
 import { CATEGORIES, FORMATS, LENGTHS, REEL_AUDIENCES, REEL_GOALS, REEL_TEMPLATES } from "@/lib/reel/options";
 import { createReel, runAi } from "@/lib/reel/store";
 import type { Format, Idea, ReelBrief, SavedHook } from "@/lib/reel/types";
+import { loadHandoff, sourceFrom, strategyUrl, toReelBrief, type Handoff } from "@/lib/strategy/handoff";
 import type { BrandKit, Lang } from "@/lib/types";
 import { Select, toast } from "../ui";
 import { AiButton, asOptions, Chips, useBusy } from "./parts";
@@ -21,20 +23,28 @@ export const ideaBrief = (i: Idea, brand: BrandKit): ReelBrief => ({
 export function CreateReel() {
   const brand = useBrand(), q = useSearchParams();
   const [from, setFrom] = useState<Partial<ReelBrief> | null>(null);
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+  const source = sourceFrom(q), type = source?.type, id = source?.id;
   const idea = q.get("idea"), hook = q.get("hook"), template = q.get("template");
   useEffect(() => {
     if (!brand) return;
     (async () => {
+      if (type && id) {
+        const h = await loadHandoff({ type, id }).catch(() => null);
+        if (!h) toast("That strategy entry no longer exists. You can still start from scratch.", true);
+        setHandoff(h);
+        return h ? toReelBrief(h) : {};
+      }
       if (idea) { const i = await store.get<Idea>("ideas", idea); return i ? ideaBrief(i, brand) : {}; }
       if (hook) { const h = await store.get<SavedHook>("hooks", hook); return h ? { topic: h.topic || h.text, hook: h.text } : {}; }
       const t = REEL_TEMPLATES.find((x) => x.id === template);
       return t ? { category: t.category, goal: t.goal, format: t.format, length: t.length, notes: t.structure } : {};
     })().then(setFrom);
-  }, [brand, idea, hook, template]);
-  return brand && from ? <Form brand={brand} from={from} example={REEL_TEMPLATES.find((x) => x.id === template)?.example} /> : null;
+  }, [brand, idea, hook, template, type, id]);
+  return brand && from ? <Form brand={brand} from={from} handoff={handoff} example={REEL_TEMPLATES.find((x) => x.id === template)?.example} /> : null;
 }
 
-function Form({ brand, from, example }: { brand: BrandKit; from: Partial<ReelBrief>; example?: string }) {
+function Form({ brand, from, handoff, example }: { brand: BrandKit; from: Partial<ReelBrief>; handoff: Handoff | null; example?: string }) {
   const router = useRouter(), status = useStatus(), { busy, run } = useBusy();
   const [seconds, setSeconds] = useState(0);
   const [b, setB] = useState<ReelBrief>({
@@ -58,7 +68,7 @@ function Form({ brand, from, example }: { brand: BrandKit; from: Partial<ReelBri
     if (problem) return toast(problem, true);
     run(ai ? "ai" : "empty", async () => {
       const brief: ReelBrief = { ...b, topic: b.topic.trim(), hook: b.hook?.trim() || undefined, notes: b.notes?.trim() || undefined };
-      const r = await createReel(brief, ai ? await runAi("reel", { brief }) : null);
+      const r = await createReel(brief, ai ? await runAi("reel", { brief }) : null, handoff ? { source: handoff.source, caption: handoff.content.caption, date: handoff.date } : undefined);
       if (!from.topic) try { localStorage.removeItem("draft-reel"); } catch { /* storage blocked */ }
       router.push(`/reels/p/${r.id}`);
     });
@@ -66,7 +76,8 @@ function Form({ brand, from, example }: { brand: BrandKit; from: Partial<ReelBri
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); go(true); }} className="max-w-[940px]">
-      <h1 className="text-4xl mb-8">What is this reel about?</h1>
+      <h1 className={`text-4xl ${handoff ? "mb-3" : "mb-8"}`}>What is this reel about?</h1>
+      {handoff && <p className="mb-8 text-soft">Briefing taken from “{handoff.content.title}” in your content strategy. <Link href={strategyUrl(handoff.source)} className="underline underline-offset-4 text-mocha">Edit Strategy</Link></p>}
       <fieldset disabled={!!busy} className="grid gap-8">
         <label className="block">
           <span className="label">Topic</span>
@@ -90,7 +101,7 @@ function Form({ brand, from, example }: { brand: BrandKit; from: Partial<ReelBri
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <Select label="Category" value={b.category} options={CATEGORIES} onChange={(category) => set({ category })} />
-          <Select label="Content goal" value={b.goal} options={REEL_GOALS} onChange={(goal) => set({ goal })} />
+          <Select label="Content goal" value={b.goal} options={[...new Set([...REEL_GOALS, b.goal])]} onChange={(goal) => set({ goal })} />
           <Select label="Tone of voice" value={b.tone} options={TONES} onChange={(tone) => set({ tone })} />
           <Select label="CTA" value={custom ? CUSTOM : b.cta} options={CTAS} onChange={(c) => { setCustom(c === CUSTOM); set({ cta: c === CUSTOM ? "" : c }); }} />
           <Select label="Language" value={b.language} options={LANGS} onChange={(l) => set({ language: l as Lang })} />

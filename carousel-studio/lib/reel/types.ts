@@ -1,4 +1,4 @@
-import type { Extras, Lang } from "../types";
+import type { Extras, Lang, Source } from "../types";
 
 export type Format = "talking" | "voiceover" | "broll" | "tutorial" | "screen" | "story" | "beforeafter";
 export type Part = "hook" | "intro" | "main" | "value" | "cta";
@@ -65,6 +65,7 @@ export interface Reel {
   hidden: string[];
   ownTasks: { id: string; text: string }[];
   demo?: boolean;
+  source?: Source;
   createdAt: number;
   updatedAt: number;
 }

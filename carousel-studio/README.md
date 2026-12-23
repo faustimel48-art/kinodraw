@@ -1,6 +1,6 @@
 # Bylunalistudio Creator OS
 
-- **Content Strategy** (`/strategy`): content pillars, monthly strategies and the calendar.
+- **Content Strategy** (`/strategy`): pillars, AI plans, calendar, idea library and assistant. Every entry opens in one of the studios with its briefing filled in.
 - **Hook & Ideas** (`/ideas`): ideas, hooks and angles, kept in a library.
 - **Content Repurposing** (`/repurpose`): one original text, written anew as carousel, reel, stories, post, LinkedIn post and short texts, and passed on to the studios and the calendar.
 - **Carousel Studio**: create Instagram carousels with AI, design them in a visual editor and export them as 1080 × 1350 px images.
