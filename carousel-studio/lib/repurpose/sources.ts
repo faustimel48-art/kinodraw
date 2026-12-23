@@ -53,7 +53,7 @@ export async function listSources(): Promise<{ projects: { group: string; items:
     projects: [
       { group: "Carousel Studio", items: by(p).map((x) => ({ ref: `carousel:${x.id}`, label: x.name })) },
       { group: "Reel Studio", items: by(r).map((x) => ({ ref: `reel:${x.id}`, label: x.title })) },
-      { group: "Hook & Ideas", items: by(i).map((x) => ({ ref: `idea:${x.id}`, label: x.title })) },
+      { group: "Hook & Ideas", items: by(i.filter((x) => x.type === "item")).map((x) => ({ ref: `idea:${x.id}`, label: x.title })) },
       { group: "Content calendar", items: by(e).map((x) => ({ ref: `entry:${x.id}`, label: `${x.title} (${x.date})` })) },
     ].filter((g) => g.items.length),
     themes: by(s).flatMap((x) => [{ ref: `strategy:${x.id}`, label: x.title }, ...x.weeks.map((w, i) => ({ ref: `strategy:${x.id}:${i}`, label: `${x.title}, week ${i + 1}: ${w.theme}` }))]),

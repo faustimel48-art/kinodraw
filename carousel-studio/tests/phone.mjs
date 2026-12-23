@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
+import { reelAnswer } from "./reel-answers.mjs";
+import { repurposeAnswer } from "./repurpose-answers.mjs";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const OUT = process.argv[2] ?? "test-output";
 fs.mkdirSync(OUT, { recursive: true });
@@ -24,7 +26,8 @@ async function phone(where) {
   await c.exposeFunction("__list", (s) => [...docs].filter(([k]) => k.startsWith(s + "/")).map(([, v]) => v));
   await c.exposeFunction("__up", (b64) => { const id = "b" + blobs.size; blobs.set(id, Buffer.from(b64, "base64")); return id; });
   await c.exposeFunction("__save", (name, b64) => { saves.push({ name, data: Buffer.from(b64, "base64") }); });
-  await c.exposeFunction("__ask", (p) => { prompts.push(p);
+  await c.exposeFunction("__ask", (p) => { prompts.push(p); if (p.includes("Reels for Bylunalistudio")) return reelAnswer(p.split("\n\n---\n\n")[1]);
+    if (p.startsWith("You repurpose content")) return repurposeAnswer(p);
     const post = (i) => ({ title: `Beitrag ${i}`, topic: `Thema ${i}`, pillar: i % 2 ? "Expertise" : "Education", format: "Carousel", hook: `Hook ${i}`, keyMessage: "Kern", goal: "Trust", cta: "Save this post", purpose: "Zweck" });
     if (/Write a content strategy/.test(p)) return { title: "KI Plan", summary: "Kurz", weeks: Array.from({ length: 4 }, (_, w) => ({ theme: `Thema ${w}`, focus: "Fokus", posts: [0, 1, 2].map((i) => post(w * 3 + i)) })) };
     if (/Her message:/.test(p)) return { reply: "KI Antwort", posts: [post(99)] };
@@ -45,6 +48,8 @@ async function phone(where) {
   await p.goto(base + where);
   return { p, f: p.frameLocator("#f"), shot: (n) => p.screenshot({ path: `${OUT}/${n}.png` }) };
 }
+/** Taps a page in the bar at the bottom, or in the menu behind "More". */
+const go = async (f, n) => { const at = f.locator("nav:visible").getByText(n, { exact: true }); if (!(await at.count())) await f.getByRole("button", { name: "More", exact: true }).tap(); await at.last().tap(); };
 const step = async (n, fn) => { await fn(); console.log("ok  ", n); };
 const size = (b) => [b.readUInt32BE(16), b.readUInt32BE(20)];
 const project = () => JSON.parse([...docs].filter(([k, v]) => k.startsWith("projects/") && !v.deleted).at(-1)[1].json);
@@ -58,7 +63,7 @@ try {
     const b = (name) => f.getByRole("button", { name, exact: true });
     await step(`${tag}: home, no sideways scrolling`, async () => {
       await f.getByRole("heading", { name: "Welcome to your studio" }).waitFor(); await p.waitForTimeout(700); await shot(`${tag}-1-home`);
-      for (const n of ["Ideas", "Templates", "Brand", "Settings", "Projects", "Create"]) { await f.locator("nav").getByText(n, { exact: true }).last().tap(); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
+      for (const n of ["Strategy", "Ideas", "Repurpose", "Templates", "Brand Kit", "Settings", "My Projects", "Create Carousel"]) { await go(f, n); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
     });
     await step(`${tag}: Claude writes the carousel`, async () => {
       await f.getByLabel("Topic").fill("Mehr Buchungen"); await shot(`${tag}-2-create`);
@@ -76,14 +81,14 @@ try {
     await step(`${tag}: Claude plans, the plan is in the database, the assistant answers`, async () => {
       const rows = (k) => [...docs].filter(([d, v]) => d.startsWith(k + "/") && !v.deleted).map(([, v]) => JSON.parse(v.json));
       const d = await phone(where), g = d.f, h = (name) => g.getByRole("button", { name, exact: true });
-      await g.locator("nav").getByText("Strategy", { exact: true }).tap(); await g.getByRole("link", { name: "Create content plan" }).first().tap();
+      await g.locator("nav:visible").getByText("Strategy", { exact: true }).tap(); await g.getByRole("link", { name: "Create content plan" }).first().tap();
       await g.getByLabel("Campaign or monthly focus").fill("Mehr Anfragen"); await h("Generate 12 posts").tap(); await g.getByRole("heading", { name: "KI Plan" }).waitFor(); await d.shot(`${tag}-8-plan`);
       assert.match(prompts.at(-1), /JSON Schema/); await h("Add all 12 to calendar").tap(); await g.getByRole("link", { name: "See the calendar" }).waitFor(); await d.p.waitForTimeout(300);
       assert.equal(rows("entries").length, 12); assert.equal(rows("pillars").length, 6); assert.equal(rows("strategies")[0].title, "KI Plan");
       await g.getByRole("link", { name: "Assistant", exact: true }).tap(); await h("What should I post this week?").tap(); await g.getByText("KI Antwort").waitFor(); assert.match(prompts.at(-1), /KI Plan/); assert.match(prompts.at(-1), /Beitrag 3/);
       await h("Create Carousel").tap(); await g.getByText("Briefing taken from “Beitrag 99”").waitFor(); assert.equal(await g.getByRole("textbox", { name: /^Hook/ }).inputValue(), "Hook 99");
       await d.p.close();
-      const e = await phone(where); await e.f.locator("nav").getByText("Strategy", { exact: true }).tap(); await e.f.getByRole("heading", { name: "KI Plan" }).waitFor(); await e.p.close();
+      const e = await phone(where); await e.f.locator("nav:visible").getByText("Strategy", { exact: true }).tap(); await e.f.getByRole("heading", { name: "KI Plan" }).waitFor(); await e.p.close();
     });
     await step(`${tag}: photo`, async () => {
       await b("Images").tap(); const [fc] = await Promise.all([p.waitForEvent("filechooser"), b("Upload image").tap()]); await fc.setFiles(new URL("../public/bl-logo.png", import.meta.url).pathname);
@@ -100,6 +105,19 @@ try {
       await d.f.getByRole("link", { name: /KI Titel/ }).first().tap(); await d.f.getByTestId("stage").waitFor(); await d.f.getByRole("button", { name: "Images", exact: true }).tap(); await d.f.getByRole("button", { name: /^Use bl-logo/ }).waitFor();
       await d.f.getByLabel("Back to My Projects").tap(); await d.f.getByRole("button", { name: /^Delete KI/ }).tap(); await d.f.getByRole("button", { name: "Delete project" }).tap(); await d.f.getByText("Project deleted").waitFor(); await d.p.waitForTimeout(300);
       await p.reload(); await f.getByRole("heading", { name: "Welcome to your studio" }).waitFor();
+    });
+    await step(`${tag}: reel studio, from idea to PDF`, async () => {
+      const wide = async (n) => assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`), nav = (n) => f.locator("nav:visible").getByText(n, { exact: true }).last().tap();
+      const reel = () => JSON.parse([...docs].filter(([k, v]) => k.startsWith("reels/") && !v.deleted).at(-1)[1].json);
+      await nav("Reels"); await f.getByRole("heading", { name: "Reel Studio" }).waitFor(); await wide("dashboard");
+      for (const n of ["Projects", "Hooks", "Create", "Ideas"]) { await nav(n); await p.waitForTimeout(250); await wide(n); }
+      await b("Generate Ideas").tap(); await f.getByText("6 new ideas saved").waitFor(); await shot(`${tag}-8-ideas`); await wide("idea list");
+      await b("Write the script").first().tap(); await f.getByRole("tab", { name: "Scenes" }).waitFor(); await p.waitForTimeout(700); assert.equal(reel().title, "KI Reel"); assert.ok(!reel().demo); await shot(`${tag}-9-script`);
+      for (const t of ["Scenes", "Voiceover", "Text overlays", "Caption", "Checklist", "Details", "Script"]) { await f.getByRole("tab", { name: t }).tap(); await p.waitForTimeout(200); await wide(t); await shot(`${tag}-tab-${t.replace(" ", "-")}`); }
+      saves.length = 0; await b("Export").tap();
+      for (const x of ["Storyboard as PDF", "Script document as PDF", "Scene checklist as PDF", "Script as TXT"]) { await b(`Download ${x}`).tap(); await p.waitForTimeout(900); }
+      assert.deepEqual(saves.map((x) => x.data.subarray(0, 4).toString("latin1") === "%PDF"), [true, true, true, false]); await b("Close").tap();
+      const d = await phone(where); await d.f.locator("nav:visible").getByText("Reels", { exact: true }).tap(); await d.f.getByText("KI Reel").first().waitFor();
     });
   }
   await step("no browser errors", async () => assert.deepEqual(errors, []));

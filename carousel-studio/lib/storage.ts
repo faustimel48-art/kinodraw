@@ -86,23 +86,19 @@ export function loadImage(src: string): Promise<HTMLImageElement | undefined> {
 
 const PLANNER = ["pillars", "strategies", "entries", "planideas"] as const;
 export async function exportBackup(): Promise<Blob> {
-  const data = { app: "bylunalistudio-carousel-studio", version: 1, projects: await store.getAll("projects"), assets: await store.getAll("assets"), hooklab: await store.getAll("hooklab"), repurpose: await store.getAll("repurpose"), brand: await getBrand(),
+  const data = { app: "bylunalistudio-carousel-studio", version: 2, reels: await store.getAll("reels"), ideas: await store.getAll("ideas"), hooks: await store.getAll("hooks"), projects: await store.getAll("projects"), assets: await store.getAll("assets"), hooklab: await store.getAll("hooklab"), repurpose: await store.getAll("repurpose"), brand: await getBrand(),
     planner: { settings: await store.get("kv", "planner"), ...Object.fromEntries(await Promise.all(PLANNER.map(async (s) => [s, await store.getAll(s)]))) } };
   return new Blob([JSON.stringify(data)], { type: "application/json" });
 }
 
-/** Adds everything from a backup. Projects with the same id are replaced by the newer one. */
+/** Adds everything from a backup. Items with the same id are replaced by the newer one. */
 export async function importBackup(file: File): Promise<{ projects: number; ideas: number }> {
   let data;
   try { data = JSON.parse(await file.text()); } catch { /* handled below */ }
   if (data?.app !== "bylunalistudio-carousel-studio" || !Array.isArray(data.projects) || !Array.isArray(data.assets))
-    throw new Error("This isn’t a Carousel Studio backup file.");
+    throw new Error("This isn’t a Creator OS or Carousel Studio backup file.");
   let n = 0, ideas = 0;
   for (const a of data.assets) await store.put("assets", a.id, a);
-  for (const p of data.projects as Project[]) {
-    const mine = await store.get<Project>("projects", p.id);
-    if (!mine || mine.updatedAt < p.updatedAt) { await store.put("projects", p.id, p); n++; }
-  }
   /** Keeps the newer version of each item. Returns how many were added or updated. */
   const bring = async (s: StoreName, items: unknown) => {
     let c = 0;
@@ -112,10 +108,11 @@ export async function importBackup(file: File): Promise<{ projects: number; idea
     }
     return c;
   };
+  for (const s of ["projects", "reels", "repurpose"] as const) n += await bring(s, data[s]);
+  for (const s of ["ideas", "hooklab"] as const) ideas += await bring(s, data[s]);
+  await bring("hooks", data.hooks);
   for (const s of PLANNER) await bring(s, data.planner?.[s]);
   if (data.planner?.settings) await store.put("kv", "planner", data.planner.settings);
-  ideas += await bring("hooklab", data.hooklab);
-  n += await bring("repurpose", data.repurpose);
   if (data.brand) await store.put("kv", "brand", data.brand);
   return { projects: n, ideas };
 }

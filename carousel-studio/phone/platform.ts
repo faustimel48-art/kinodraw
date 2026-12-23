@@ -3,9 +3,14 @@ import logo from "../public/bl-logo.png";
 import { demoGenerate, demoRegenerate } from "../lib/demo";
 import { toResult } from "../lib/generated";
 import * as ideas from "../lib/hooks-ideas/tasks";
+import f400 from "../public/fonts/instrument-sans-400.woff";
+import f600 from "../public/fonts/instrument-sans-600.woff";
+import news from "../public/fonts/newsreader-600.woff";
 import { BAD_REQUEST, NEEDS_AI, parseRequest, runTask as runRepurpose } from "../lib/repurpose/tasks";
-import type { Status, StoreName } from "../lib/platform";
+import type { FontFile, Status, StoreName } from "../lib/platform";
 import { generatePrompt, regeneratePrompt, SYSTEM } from "../lib/prompt";
+import { REEL_SYSTEM } from "../lib/reel/prompt";
+import { anyTask } from "../lib/reel/tasks";
 import { GeneratedSchema, RegeneratedSchema } from "../lib/schemas";
 import { taskNamed } from "../lib/strategy/tasks";
 import type { Brief, SlideCopy } from "../lib/types";
@@ -17,6 +22,9 @@ import * as local from "@web/platform";
  */
 export const isPhoneApp = true;
 export const publicUrl = (path: string) => (path === "/bl-logo.png" ? logo : path);
+
+/** Fonts are part of the page as data URLs, which a sandboxed page may not fetch. */
+export const fontBytes = (f: FontFile): Promise<ArrayBuffer> => toBlob({ "newsreader-600": news, "instrument-sans-400": f400, "instrument-sans-600": f600 }[f]).arrayBuffer();
 
 const use = (name: string) => window.claude?.use(name).catch(() => null) ?? Promise.resolve(null);
 const db = use("db"), files = use("assets"), sample = use("sample"), downloads = use("downloads");
@@ -180,10 +188,21 @@ async function repurposeApi(body: unknown) {
   return result;
 }
 
+async function reelTask(body: { task: string; input: unknown }) {
+  const task = anyTask(body.task)!, input = task.input.safeParse(body.input);
+  if (!input.success) throw new Error("Something is missing. Check that the reel has a topic and an audience.");
+  if (!(await sample)) return { demo: true, ...task.demo(input.data) };
+  const raw = await askClaude(`${REEL_SYSTEM}\n\n---\n\n${task.prompt(input.data)}\n\nReply with only one JSON object, no other text:\n${task.example}\nInside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
+  const out = task.output.safeParse(raw), result = out.success ? task.finish(out.data, input.data) : null;
+  if (!result) throw new Error("Claude’s answer was incomplete. Try again.");
+  return { demo: false, ...result };
+}
+
 export async function api<T>(path: string, body: unknown): Promise<T> {
   if (path.startsWith("/api/strategy/")) return (await runTask(path.slice(14), body)) as T;
   if (path === "/api/ideas") return ideasApi(body) as T;
   if (path === "/api/repurpose") return repurposeApi(body) as T;
+  if (path === "/api/reel") return reelTask(body as { task: string; input: unknown }) as T;
   const ask = await sample;
   const gen = path === "/api/generate";
   const brief = body as Brief, re = body as { brief: Brief; slides: SlideCopy[]; index: number; instruction: string };

@@ -2,14 +2,15 @@
 import { openDB, type IDBPDatabase } from "idb";
 
 /** What differs between the website and the phone app. phone/platform.ts is the other implementation. */
-export type StoreName = "projects" | "assets" | "kv" | "pillars" | "strategies" | "entries" | "planideas" | "hooklab" | "hookruns" | "repurpose";
+export type StoreName = "projects" | "assets" | "kv" | "reels" | "ideas" | "hooks" | "pillars" | "strategies" | "entries" | "planideas" | "hooklab" | "hookruns" | "repurpose";
+export type FontFile = "newsreader-600" | "instrument-sans-400" | "instrument-sans-600";
 export interface Status { mode: "ai" | "demo" | "locked"; model: string | null; password: boolean }
 
 let db: Promise<IDBPDatabase> | null = null;
 function open() {
   db ??= openDB("bylunalistudio", 3, {
     upgrade(d) {
-      for (const s of ["projects", "assets", "pillars", "strategies", "entries", "planideas", "hooklab", "hookruns", "repurpose"])
+      for (const s of ["projects", "assets", "reels", "ideas", "hooks", "pillars", "strategies", "entries", "planideas", "hooklab", "hookruns", "repurpose"])
         if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
       if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
     },
@@ -31,6 +32,11 @@ export const store = {
 
 export const isPhoneApp = false;
 export const publicUrl = (path: string) => path;
+export async function fontBytes(f: FontFile): Promise<ArrayBuffer> {
+  const r = await fetch(`/fonts/${f}.woff`);
+  if (!r.ok) throw new Error("The fonts for the PDF could not be loaded. Try again.");
+  return r.arrayBuffer();
+}
 
 export const getStatus = async (): Promise<Status | null> => { const r = await fetch("/api/status"); return r.ok ? r.json() : null; };
 
