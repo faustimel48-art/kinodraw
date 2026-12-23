@@ -1,6 +1,7 @@
 "use client";
 import { DEFAULT_BRAND } from "./options";
 import { publicUrl, store } from "@/lib/platform";
+import type { Idea, Reel, SavedHook } from "./reel/types";
 import { uid, type BrandKit, type Project } from "./types";
 
 export interface Asset { id: string; name: string; data: string; createdAt: number }
@@ -85,21 +86,23 @@ export function loadImage(src: string): Promise<HTMLImageElement | undefined> {
 }
 
 export async function exportBackup(): Promise<Blob> {
-  const data = { app: "bylunalistudio-carousel-studio", version: 1, projects: await store.getAll("projects"), assets: await store.getAll("assets"), brand: await getBrand() };
+  const data = { app: "bylunalistudio-carousel-studio", version: 2, reels: await store.getAll("reels"), ideas: await store.getAll("ideas"), hooks: await store.getAll("hooks"), projects: await store.getAll("projects"), assets: await store.getAll("assets"), brand: await getBrand() };
   return new Blob([JSON.stringify(data)], { type: "application/json" });
 }
 
-/** Adds everything from a backup. Projects with the same id are replaced by the newer one. */
+/** Adds everything from a backup. Items with the same id are replaced by the newer one. Counts projects and reels. */
 export async function importBackup(file: File): Promise<number> {
   let data;
   try { data = JSON.parse(await file.text()); } catch { /* handled below */ }
   if (data?.app !== "bylunalistudio-carousel-studio" || !Array.isArray(data.projects) || !Array.isArray(data.assets))
-    throw new Error("This isn’t a Carousel Studio backup file.");
+    throw new Error("This isn’t a Creator OS or Carousel Studio backup file.");
   let n = 0;
   for (const a of data.assets) await store.put("assets", a.id, a);
-  for (const p of data.projects as Project[]) {
-    const mine = await store.get<Project>("projects", p.id);
-    if (!mine || mine.updatedAt < p.updatedAt) { await store.put("projects", p.id, p); n++; }
+  for (const s of ["projects", "reels", "ideas", "hooks"] as const) {
+    for (const p of (data[s] ?? []) as (Project | Reel | Idea | SavedHook)[]) {
+      const mine = await store.get<{ updatedAt: number }>(s, p.id);
+      if (!mine || mine.updatedAt < p.updatedAt) { await store.put(s, p.id, p); if (s === "projects" || s === "reels") n++; }
+    }
   }
   if (data.brand) await store.put("kv", "brand", data.brand);
   return n;

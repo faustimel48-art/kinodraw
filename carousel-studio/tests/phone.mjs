@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
+import { reelAnswer } from "./reel-answers.mjs";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const OUT = process.argv[2] ?? "test-output";
 fs.mkdirSync(OUT, { recursive: true });
@@ -24,7 +25,7 @@ async function phone(where) {
   await c.exposeFunction("__list", (s) => [...docs].filter(([k]) => k.startsWith(s + "/")).map(([, v]) => v));
   await c.exposeFunction("__up", (b64) => { const id = "b" + blobs.size; blobs.set(id, Buffer.from(b64, "base64")); return id; });
   await c.exposeFunction("__save", (name, b64) => { saves.push({ name, data: Buffer.from(b64, "base64") }); });
-  await c.exposeFunction("__ask", (p) => { prompts.push(p); const n = +(p.match(/exactly (\d+) slides/)?.[1] ?? 0);
+  await c.exposeFunction("__ask", (p) => { prompts.push(p); if (p.includes("Reels for Bylunalistudio")) return reelAnswer(p.split("\n\n---\n\n")[1]); const n = +(p.match(/exactly (\d+) slides/)?.[1] ?? 0);
     return n ? { slides: Array.from({ length: n }, (_, i) => ({ kind: "value", headline: `Überschrift ${i + 1}`, body: `Text ${i + 1}` })), title: "KI Titel", caption: "Cap", altCaption: "Alt", cta: "C", hashtags: ["pmu"], keywords: ["k"], firstComment: "F" } : { headline: "Neuer Hook", body: "Neu" }; });
   await c.addInitScript(() => {
     const b64 = async (b) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
@@ -54,7 +55,7 @@ try {
     const b = (name) => f.getByRole("button", { name, exact: true });
     await step(`${tag}: home, no sideways scrolling`, async () => {
       await f.getByRole("heading", { name: "Welcome to your studio" }).waitFor(); await p.waitForTimeout(700); await shot(`${tag}-1-home`);
-      for (const n of ["Templates", "Brand", "Settings", "Projects", "Create"]) { await f.locator("nav").getByText(n, { exact: true }).last().tap(); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
+      for (const n of ["Brand", "Settings", "Projects", "Create"]) { await f.locator("nav").getByText(n, { exact: true }).last().tap(); await p.waitForTimeout(250); assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`); }
     });
     await step(`${tag}: Claude writes the carousel`, async () => {
       await f.getByLabel("Topic").fill("Mehr Buchungen"); await shot(`${tag}-2-create`);
@@ -84,6 +85,19 @@ try {
       await d.f.getByRole("link", { name: /KI Titel/ }).first().tap(); await d.f.getByTestId("stage").waitFor(); await d.f.getByRole("button", { name: "Images", exact: true }).tap(); await d.f.getByRole("button", { name: /^Use bl-logo/ }).waitFor();
       await d.f.getByLabel("Back to My Projects").tap(); await d.f.getByRole("button", { name: /^Delete KI/ }).tap(); await d.f.getByRole("button", { name: "Delete project" }).tap(); await d.f.getByText("Project deleted").waitFor(); await d.p.waitForTimeout(300);
       await p.reload(); await f.getByRole("heading", { name: "Welcome to your studio" }).waitFor();
+    });
+    await step(`${tag}: reel studio, from idea to PDF`, async () => {
+      const wide = async (n) => assert.ok(await f.locator("html").evaluate((e) => e.scrollWidth <= innerWidth), `${n} is too wide`), nav = (n) => f.locator("nav:visible").getByText(n, { exact: true }).last().tap();
+      const reel = () => JSON.parse([...docs].filter(([k, v]) => k.startsWith("reels/") && !v.deleted).at(-1)[1].json);
+      await nav("Reels"); await f.getByRole("heading", { name: "Reel Studio" }).waitFor(); await wide("dashboard");
+      for (const n of ["Projects", "Hooks", "Create", "Ideas"]) { await nav(n); await p.waitForTimeout(250); await wide(n); }
+      await b("Generate Ideas").tap(); await f.getByText("6 new ideas saved").waitFor(); await shot(`${tag}-8-ideas`); await wide("idea list");
+      await b("Write the script").first().tap(); await f.getByRole("tab", { name: "Scenes" }).waitFor(); await p.waitForTimeout(700); assert.equal(reel().title, "KI Reel"); assert.ok(!reel().demo); await shot(`${tag}-9-script`);
+      for (const t of ["Scenes", "Voiceover", "Text overlays", "Caption", "Checklist", "Details", "Script"]) { await f.getByRole("tab", { name: t }).tap(); await p.waitForTimeout(200); await wide(t); await shot(`${tag}-tab-${t.replace(" ", "-")}`); }
+      saves.length = 0; await b("Export").tap();
+      for (const x of ["Storyboard as PDF", "Script document as PDF", "Scene checklist as PDF", "Script as TXT"]) { await b(`Download ${x}`).tap(); await p.waitForTimeout(900); }
+      assert.deepEqual(saves.map((x) => x.data.subarray(0, 4).toString("latin1") === "%PDF"), [true, true, true, false]); await b("Close").tap();
+      const d = await phone(where); await d.f.locator("nav:visible").getByText("Reels", { exact: true }).tap(); await d.f.getByText("KI Reel").first().waitFor();
     });
   }
   await step("no browser errors", async () => assert.deepEqual(errors, []));

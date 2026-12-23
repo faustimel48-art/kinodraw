@@ -4,8 +4,8 @@ import "./globals.css";
 import { Shell } from "@/components/Shell";
 
 export const metadata: Metadata = {
-  title: "Carousel Studio | Bylunalistudio",
-  description: "Create, design and export Instagram carousels.",
+  title: "Creator OS | Bylunalistudio",
+  description: "Carousel Studio and Reel Studio: plan, write and export Instagram posts.",
   robots: { index: false, follow: false },
 };
 
