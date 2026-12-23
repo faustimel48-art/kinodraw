@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, FolderOpen, LayoutDashboard, LayoutTemplate, Palette, Settings, SquarePlus } from "lucide-react";
+import { CalendarDays, FolderOpen, LayoutDashboard, LayoutTemplate, Lightbulb, Palette, Recycle, Settings, SquarePlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStatus } from "@/lib/hooks";
@@ -9,6 +9,8 @@ import { Toasts } from "./ui";
 const NAV = [
   { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard },
   { href: "/strategy", label: "Content Strategy", short: "Strategy", icon: CalendarDays },
+  { href: "/ideas", label: "Hook & Ideas", short: "Ideas", icon: Lightbulb },
+  { href: "/repurpose", label: "Content Repurposing", short: "Repurpose", icon: Recycle },
   { href: "/create", label: "Create Carousel", short: "Create", icon: SquarePlus },
   { href: "/projects", label: "My Projects", short: "Projects", icon: FolderOpen },
   { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate },
@@ -31,7 +33,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         <nav className="max-md:grid max-md:grid-cols-7 max-md:w-full flex md:flex-col gap-1 max-md:py-1.5">
           {NAV.map(({ href, label, short, icon: Icon }) => {
-            const on = path === href;
+            const on = path === href || (href === "/ideas" && path.startsWith("/ideas/"));
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
                 className={`flex max-md:flex-col items-center gap-1 md:gap-3 rounded-lg max-md:text-[11px] md:px-3 py-1.5 md:py-2 whitespace-nowrap ${on ? "bg-white font-semibold" : "hover:bg-white/50"}`}>

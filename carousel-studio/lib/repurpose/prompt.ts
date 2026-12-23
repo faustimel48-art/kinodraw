@@ -18,7 +18,7 @@ Brand voice
 - No generic marketing phrases ("In today's digital world", "game changer", "next level", "In der heutigen digitalen Welt", "auf das nächste Level", "Wusstest du schon"), no "not X, but Y" constructions for effect, no exaggerated promises, no medical claims. No emojis on slides, scenes or LinkedIn; at most one in a caption, usually none.
 - Plain text without markdown.`;
 
-export interface Context { source: string; brief: RepurposeBrief; understanding: Understanding | null; brand: Pick<BrandKit, "handle" | "tone" | "positioning">; pillar?: string }
+export interface Context { source: string; brief: RepurposeBrief; understanding: Understanding | null; brand: Pick<BrandKit, "handle" | "tone" | "positioning" | "voice">; pillar?: string }
 
 const lang = (b: RepurposeBrief) => (b.language === "de" ? "German" : "English");
 
@@ -26,6 +26,7 @@ export function contextText({ source, brief: b, understanding: u, brand, pillar 
   return [
     b.topic && `Main topic: ${b.topic}`, `Audience: ${b.audience.join(", ")}`, `Objective: ${b.objective}`,
     brand.positioning && `Brand positioning: ${brand.positioning}`,
+    brand.voice && `The author's own notes on her brand voice, which win over the general style above: ${brand.voice}`,
     `Tone: ${b.tone}, within the brand voice (the brand's usual tone: ${brand.tone})`,
     b.keywords && `Keywords to use where they fit naturally: ${b.keywords}`,
     b.cta ? `Call to action: ${b.cta}` : "Call to action: choose one that fits the objective",

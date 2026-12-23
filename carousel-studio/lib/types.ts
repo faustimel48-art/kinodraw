@@ -101,8 +101,9 @@ export interface Brief {
   cta: string;
   customCta?: string;
   language: Lang;
-  /** From the content planner. */
+  /** A finished opening line that goes on slide 1 word for word. */
   hook?: string;
+  /** From the content planner. */
   keyMessage?: string;
   pillar?: string;
 }
@@ -138,6 +139,8 @@ export interface BrandKit {
   logoOnCta: boolean;
   /** Who the studio is for and what it stands for. Context for the planner's AI. */
   positioning: string;
+  /** Her own words on how she sounds. */
+  voice?: string;
 }
 
 export const uid = () => crypto.randomUUID().slice(0, 8);

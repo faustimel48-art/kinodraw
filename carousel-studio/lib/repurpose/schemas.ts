@@ -11,7 +11,7 @@ const ContextSchema = z.object({
     keywords: z.string().trim().max(500), cta: short, language: z.enum(["de", "en"]),
   }),
   understanding: z.object({ message: z.string().max(3000), points: z.array(z.string().max(1500)).max(20), limits: z.string().max(2000) }).nullable(),
-  brand: z.object({ handle: short, tone: short, positioning: z.string().max(3000) }),
+  brand: z.object({ handle: short, tone: short, positioning: z.string().max(3000), voice: z.string().max(5000).optional() }),
   pillar: z.string().max(1000).optional(),
 });
 const format = z.enum(FORMATS.map((f) => f.id) as [FormatId, ...FormatId[]]);

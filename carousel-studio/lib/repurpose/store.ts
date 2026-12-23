@@ -121,7 +121,7 @@ async function contextOf(p: RepurposeProject, v?: Variation): Promise<Context> {
   const [brand, { pillars }] = await Promise.all([getBrand(), planner()]);
   const pillar = pillars.find((x) => x.id === (v?.pillarId || p.pillarId));
   return {
-    source: p.source.text, brief: p.brief, understanding: p.understanding, brand: { handle: brand.handle, tone: brand.tone, positioning: brand.positioning },
+    source: p.source.text, brief: p.brief, understanding: p.understanding, brand: { handle: brand.handle, tone: brand.tone, positioning: brand.positioning.slice(0, 3000), voice: brand.voice?.slice(0, 5000) },
     pillar: pillar && `${pillar.name}${pillar.purpose ? ` (${pillar.purpose})` : ""}`.slice(0, 1000),
   };
 }

@@ -40,7 +40,7 @@ Goal: ${b.goal}
 Content type: ${b.contentType}
 Tone: ${b.tone}
 Call to action: ${cta}
-Language of all text: ${lang(b)}${b.pillar ? `\nContent pillar: ${b.pillar}` : ""}${b.keyMessage ? `\nKey message the reader should remember: ${b.keyMessage}` : ""}`;
+Language of all text: ${lang(b)}${b.hook ? `\nHeadline of slide 1, already decided, use it word for word and build on it: ${b.hook}` : ""}${b.pillar ? `\nContent pillar: ${b.pillar}` : ""}${b.keyMessage ? `\nKey message the reader should remember: ${b.keyMessage}` : ""}`;
 }
 
 export function generatePrompt(b: Brief) {

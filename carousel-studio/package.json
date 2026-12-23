@@ -9,6 +9,7 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:strategy": "node tests/strategy.mjs",
     "test:phone": "node tests/phone.mjs",
+    "test:ideas": "node tests/ideas.mjs",
     "build:phone": "vite build -c phone/vite.config.ts"
   },
   "dependencies": {

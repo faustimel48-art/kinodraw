@@ -2,14 +2,14 @@
 import { openDB, type IDBPDatabase } from "idb";
 
 /** What differs between the website and the phone app. phone/platform.ts is the other implementation. */
-export type StoreName = "projects" | "assets" | "kv" | "pillars" | "strategies" | "entries" | "planideas";
+export type StoreName = "projects" | "assets" | "kv" | "pillars" | "strategies" | "entries" | "planideas" | "hooklab" | "hookruns" | "repurpose";
 export interface Status { mode: "ai" | "demo" | "locked"; model: string | null; password: boolean }
 
 let db: Promise<IDBPDatabase> | null = null;
 function open() {
-  db ??= openDB("bylunalistudio", 2, {
+  db ??= openDB("bylunalistudio", 3, {
     upgrade(d) {
-      for (const s of ["projects", "assets", "pillars", "strategies", "entries", "planideas"])
+      for (const s of ["projects", "assets", "pillars", "strategies", "entries", "planideas", "hooklab", "hookruns", "repurpose"])
         if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "id" });
       if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
     },

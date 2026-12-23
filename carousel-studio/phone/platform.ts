@@ -2,6 +2,8 @@ import { z } from "zod";
 import logo from "../public/bl-logo.png";
 import { demoGenerate, demoRegenerate } from "../lib/demo";
 import { toResult } from "../lib/generated";
+import * as ideas from "../lib/hooks-ideas/tasks";
+import { BAD_REQUEST, NEEDS_AI, parseRequest, runTask as runRepurpose } from "../lib/repurpose/tasks";
 import type { Status, StoreName } from "../lib/platform";
 import { generatePrompt, regeneratePrompt, SYSTEM } from "../lib/prompt";
 import { GeneratedSchema, RegeneratedSchema } from "../lib/schemas";
@@ -132,6 +134,15 @@ const MESSAGE: Record<string, string> = {
   refused: "Claude declined this topic. Rephrase it and try again.",
 };
 
+/** One AI answer as JSON that fits the schema. */
+async function askSchema<T extends z.ZodType>(system: string, prompt: string, schema: T): Promise<z.infer<T>> {
+  const raw = await askClaude(`${system}\n\n---\n\n${prompt}\n\nReply with only one JSON object, no other text, that matches this JSON Schema:
+${JSON.stringify(z.toJSONSchema(schema))}
+Inside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
+  const r = schema.safeParse(raw);
+  if (!r.success) throw new Error("Claude’s answer was incomplete. Try again.");
+  return r.data;
+}
 async function askClaude(prompt: string): Promise<unknown> {
   try {
     return await (await sample).json(prompt, { cache: false });
@@ -145,16 +156,34 @@ async function runTask(name: string, body: unknown) {
   const task = taskNamed(name), input = task?.input.safeParse(body);
   if (!task || !input?.success) throw new Error("Some details are missing or too long. Check the fields and try again.");
   if (!(await sample)) return { demo: true, ...task.demo(input.data) };
-  const raw = await askClaude(`${task.system}\n\n---\n\n${task.prompt(input.data)}\n\nReply with only one JSON object, no other text, that matches this JSON Schema:
-${JSON.stringify(z.toJSONSchema(task.output))}
-Inside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
-  const r = task.output.safeParse(raw);
-  if (!r.success) throw new Error("Claude’s answer was incomplete. Try again.");
-  return { demo: false, ...(r.data as object) };
+  return { demo: false, ...((await askSchema(task.system, task.prompt(input.data), task.output)) as object) };
+}
+
+async function ideasApi(body: unknown) {
+  const r = ideas.RequestSchema.parse(body);
+  if (!(await sample)) { const d = ideas.demo(r); if ("error" in d) throw new Error(d.error); return d; }
+  const raw = await askClaude(`${ideas.SYSTEM}\n\n---\n\n${ideas.prompt(r)}\n\nReply with only one JSON object, no other text:\n${ideas.FORMAT[r.task]}\nInside strings write line breaks as \\n and use typographic quotation marks, never straight ones.`);
+  const p = ideas.outputSchema(r.task).safeParse(raw);
+  if (!p.success) throw new Error("Claude’s answer was incomplete. Try again, or ask for fewer at once.");
+  return ideas.finish(r, p.data);
+}
+
+async function repurposeApi(body: unknown) {
+  const r = parseRequest(body);
+  if (!r) throw new Error(BAD_REQUEST);
+  const result = await runRepurpose(r, (await sample) ? async (system, prompt, schema, check) => {
+    const v = await askSchema(system, prompt, schema);
+    if (!check(v)) throw new Error("Claude’s answer was incomplete. Try again.");
+    return v;
+  } : null);
+  if (!result) throw new Error(NEEDS_AI);
+  return result;
 }
 
 export async function api<T>(path: string, body: unknown): Promise<T> {
   if (path.startsWith("/api/strategy/")) return (await runTask(path.slice(14), body)) as T;
+  if (path === "/api/ideas") return ideasApi(body) as T;
+  if (path === "/api/repurpose") return repurposeApi(body) as T;
   const ask = await sample;
   const gen = path === "/api/generate";
   const brief = body as Brief, re = body as { brief: Brief; slides: SlideCopy[]; index: number; instruction: string };
