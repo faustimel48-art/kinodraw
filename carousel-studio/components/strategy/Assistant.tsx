@@ -1,5 +1,5 @@
 "use client";
-import { CalendarPlus, GalleryHorizontalEnd, Lightbulb, LoaderCircle, Send } from "lucide-react";
+import { CalendarPlus, Clapperboard, GalleryHorizontalEnd, Lightbulb, LoaderCircle, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -65,10 +65,10 @@ function Suggestion({ message, post: p }: { message: ChatMessage; post: ChatMess
     const e = newEntry(today(), p);
     if (await attempt(() => save("entries", e), "Added to today. Pick the date you want.")) { mark({ entryId: e.id }); router.push(plannerUrl("calendar", { entry: e.id })); }
   }
-  async function studio() {
-    if (p.entryId) return router.push(briefUrl("/create", { type: "entry", id: p.entryId }));
+  async function studio(to: "carousel" | "reel") {
+    if (p.entryId) return router.push(briefUrl(to, { type: "entry", id: p.entryId }));
     const id = await keep();
-    if (id) router.push(briefUrl("/create", { type: "idea", id }));
+    if (id) router.push(briefUrl(to, { type: "idea", id }));
   }
   return (
     <li className="rounded-2xl border border-line p-5 flex flex-col">
@@ -79,7 +79,8 @@ function Suggestion({ message, post: p }: { message: ChatMessage; post: ChatMess
       <div className="flex flex-wrap gap-2 mt-auto">
         {p.entryId ? <Link className="btn" href={plannerUrl("calendar", { entry: p.entryId })}>In calendar</Link> : <button className="btn" onClick={schedule}><CalendarPlus size={16} />Calendar</button>}
         {p.ideaId ? <Link className="btn" href={plannerUrl("ideas", { idea: p.ideaId })}>In library</Link> : <button className="btn" onClick={keep}><Lightbulb size={16} />Save idea</button>}
-        <button className="btn" onClick={studio}><GalleryHorizontalEnd size={16} />Create Carousel</button>
+        <button className="btn" onClick={() => studio("carousel")}><GalleryHorizontalEnd size={16} />Create Carousel</button>
+        <button className="btn" onClick={() => studio("reel")}><Clapperboard size={16} />Create Reel</button>
       </div>
     </li>
   );

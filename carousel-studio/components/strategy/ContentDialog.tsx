@@ -6,7 +6,7 @@ import { errorText } from "@/lib/hooks";
 import { AUDIENCES, CTAS, GOALS } from "@/lib/options";
 import { ENTRY_STATUSES, FORMATS, IDEA_STATUSES } from "@/lib/strategy/data";
 import { today } from "@/lib/strategy/dates";
-import { duplicate, newEntry, newIdea, publish, remove, save, usePlanner, writeCaption } from "@/lib/strategy/store";
+import { duplicate, newEntry, newIdea, publish, remove, save, scheduleIdea, usePlanner, writeCaption } from "@/lib/strategy/store";
 import type { Content, Entry, EntryStatus, Format, Idea, IdeaStatus } from "@/lib/strategy/types";
 import { Modal, Select, toast } from "../ui";
 import { Chips, Empty, withOwn } from "./parts";
@@ -45,7 +45,7 @@ function Form({ kind, start, isNew, onClose }: { kind: "entries" | "ideas"; star
           <div className="flex flex-wrap gap-2 pb-5 border-b border-line">
             <StudioActions type={type} item={x} before={() => (dirty ? store() : Promise.resolve(true))} />
             {entry && entry.status !== "Published" && <button type="button" className="btn" onClick={async () => { if (await store()) await run(async () => { await publish(entry); toast("Marked as published"); onClose(); }); }}><CheckCheck size={17} />Mark as Published</button>}
-            {!entry && <button type="button" className="btn" onClick={async () => { if (await store({ ...x, status: x.status === "New" ? "Scheduled" : x.status } as Idea)) await run(async () => { const e = { ...newEntry(today(), x), projectId: x.projectId, reelId: x.reelId }; await save("entries", e); router.replace(plannerUrl("calendar", { entry: e.id })); }); }}><CalendarPlus size={17} />Add to calendar</button>}
+            {!entry && <button type="button" className="btn" onClick={async () => { if (await store()) await run(async () => { const e = await scheduleIdea(x as Idea, today()); router.replace(plannerUrl("calendar", { entry: e.id })); }); }}><CalendarPlus size={17} />Add to calendar</button>}
             <button type="button" className="btn" onClick={async () => { if (!dirty || (await store())) await run(async () => { const c = duplicate(x); await save(kind, c as Entry & Idea); toast("Duplicated"); onClose(); }); }}><Copy size={16} />Duplicate</button>
             <button type="button" className="btn" onClick={() => setAsk("delete")}><Trash2 size={16} />Delete</button>
           </div>

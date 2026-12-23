@@ -105,6 +105,19 @@ const demo = () => group("demo", { width: 1440, height: 900 }, async ({ page, st
     assert.deepEqual([e.date, e.hook, e.title, e.keyMessage, e.cta, pillar.name], ["2027-01-11", it.hook, it.title, it.description, it.cta, it.pillar]);
     await icon(card(), "Add to Content Strategy").click(); await page.getByText(/already in your strategy/).waitFor(); await btn("No date yet, add to planner ideas").click(); await toast("Added to the planner"); assert.equal((await rows("planideas")).length, 1);
   });
+  await step("Create Reel: the whole briefing arrives, and the idea remembers it", async () => {
+    const it = (await items()).find((i) => i.hook === "Mein eigener Hook"); await page.goto(`${DEMO}/ideas/library?item=${it.id}`); await icon(card(), "Create Reel").click(); await page.getByText("in Hook & Ideas").waitFor();
+    const topic = await page.getByLabel(/^Topic/).inputValue(); assert.ok(topic.includes(it.title) && topic.includes("Bis Freitag")); assert.equal(await page.getByLabel("Hook to start with").inputValue(), it.hook); assert.equal(await page.getByLabel("Your CTA").inputValue(), it.cta);
+    const notes = await page.getByLabel("Notes and structure").inputValue(); assert.ok(notes.includes(it.description) && notes.includes(it.pillar)); for (const a of it.audience) assert.equal(await page.getByRole("button", { name: a, exact: true }).getAttribute("aria-pressed"), "true"); await shot("13-reel");
+    await btn("Generate My Reel").click(); await page.waitForURL(/reels\/p\//); const [r] = await rows("reels"); assert.deepEqual([r.source.type, r.source.id, r.brief.hook], ["lab", it.id, it.hook]);
+    await page.getByRole("link", { name: "Open idea" }).click(); await card().getByText("Used: Carousel Studio, Content Strategy, Reel Studio").waitFor();
+  });
+  await step("Repurpose Content: opens the studio filled in, and the idea remembers it", async () => {
+    const it = (await items()).find((i) => i.hook === "Mein eigener Hook"); await icon(card(), "Repurpose Content").click(); await page.getByRole("heading", { name: "What do you want to reuse?" }).waitFor();
+    await page.waitForFunction(() => document.querySelector("form textarea")?.value.includes("Mein eigener Hook")); const text = await page.locator("form textarea").first().inputValue(); for (const x of [it.title, it.description, "Bis Freitag"]) assert.ok(text.includes(x), x);
+    assert.equal(await page.getByLabel(/^Call to action/).inputValue(), it.cta); assert.equal(await page.getByLabel("Content pillar").evaluate((e) => e.selectedOptions[0].textContent), it.pillar); await shot("14-repurpose");
+    await btn("Generate variations").click(); await page.waitForURL(/repurpose\/p\//); await page.goto(`${DEMO}/ideas/library?item=${it.id}`); await card().getByText(/Used: .*Content Repurposing/).waitFor(); assert.equal((await rows("repurpose")).length, 1);
+  });
   await step("without AI, rewriting and assistant say so", async () => { await page.goto(`${DEMO}/ideas/improve`); await page.getByText(/Demo mode can’t rewrite/).waitFor(); assert.ok(await btn("Make it shorter").isDisabled()); await page.goto(`${DEMO}/ideas/assistant`); await page.getByText(/runs in demo mode/).waitFor(); assert.ok(await btn("Send").isDisabled()); });
   await step("backup carries the library", async () => {
     await page.goto(`${DEMO}/settings`); const [d] = await Promise.all([page.waitForEvent("download"), btn("Download backup").click()]); const file = `${OUT}/ideas-backup.json`; await d.saveAs(file);

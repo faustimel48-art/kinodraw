@@ -99,6 +99,19 @@ try {
     await btn("Mark as Published").click(); await toast("Marked as published");
     assert.equal((await all("entries")).find((x) => x.id === id).status, "Published"); assert.equal((await all("projects"))[0].status, "Published");
   });
+  await step("Create Reel: whole briefing, date and status travel both ways", async () => {
+    const before = (await all("entries")).find((x) => x.title === "So entsteht eine Studio-Website"); assert.ok(before);
+    await page.goto(`${URL_}/strategy?tab=calendar&entry=${before.id}`); await dialog.getByLabel("Hook").fill("Erst Fragen, dann Farben."); await btn("Create Reel").click();
+    await page.getByText("Briefing taken from “So entsteht eine Studio-Website”").waitFor(); await page.waitForTimeout(400); await shot("09-reel-briefing", true);
+    assert.equal(await page.getByLabel("Topic").inputValue(), before.topic); assert.equal(await page.getByLabel("Hook to start with").inputValue(), "Erst Fragen, dann Farben."); assert.equal(await page.getByLabel("Content goal").inputValue(), "Trust");
+    assert.match(await page.getByLabel("Notes and structure").inputValue(), /Key message: Gutes Design[^]*Content pillar: Trust & Personal Brand/); assert.equal(await page.getByRole("combobox", { name: /^CTA/ }).inputValue(), "Follow for more");
+    await btn("Generate My Reel").click(); await page.getByRole("tab", { name: "Script" }).waitFor(); const [r] = await all("reels");
+    assert.deepEqual(r.source, { type: "entry", id: before.id }); assert.equal(r.publishDate, before.date); assert.equal((await all("entries")).find((x) => x.id === before.id).status, "In Progress");
+    await page.getByLabel("Status").selectOption("Completed"); await page.getByLabel("Publish on").fill("2027-01-20"); await page.waitForTimeout(300); await link("Edit Strategy").click(); await dialog.waitFor();
+    assert.equal(await dialog.getByLabel("Status").inputValue(), "Ready"); assert.equal(await dialog.getByLabel("Planned date").inputValue(), "2027-01-20");
+    await dialog.getByLabel("Planned date").fill("2027-01-21"); await btn("Save").click(); await toast("Saved"); assert.equal((await all("reels"))[0].publishDate, "2027-01-21");
+    await page.goto(`${URL_}/strategy?tab=calendar&entry=${before.id}`); await btn("Open Reel").waitFor(); await btn("Mark as Published").click(); await toast("Marked as published"); assert.equal((await all("reels"))[0].status, "Published");
+  });
   await step("idea library: starters, search, favorites, duplicate, calendar, carousel", async () => {
     await tab("Ideas"); await btn("Delete ", false).first().click(); await btn("Delete idea").click(); await btn("Add 12 starter ideas").click(); await toast("12 ideas added"); await page.waitForTimeout(300); await shot("10-ideas");
     await page.getByLabel("Search ideas").fill("bio bucht"); assert.equal(await page.locator("main li").count(), 1);
@@ -106,6 +119,8 @@ try {
     await btn("Duplicate Die Bio, die bucht").click(); await toast("Duplicated"); assert.equal((await all("planideas")).length, 13);
     await btn("Create Carousel: Die Bio, die bucht").click(); await page.getByText("Briefing taken from").waitFor(); await btn("Start without AI text").click(); await page.getByTestId("stage").waitFor();
     const i = (await all("planideas")).find((x) => x.title === "Die Bio, die bucht"); assert.equal(i.status, "Used"); assert.ok(i.projectId);
+    await page.goto(`${URL_}/strategy?tab=ideas`); await btn("Create Reel: Die Bio, die bucht").first().click(); await page.getByText("Briefing taken from").waitFor(); await page.goto(`${URL_}/strategy?tab=ideas&idea=${i.id}`); await btn("Add to calendar", true).last().click(); await page.waitForURL(/entry=/);
+    const moved = (await all("projects")).find((x) => x.id === i.projectId); assert.equal(moved.source.type, "entry"); await btn("Open Carousel").waitFor();
     await page.goto(`${URL_}/strategy?tab=ideas`); await btn("Add to calendar: Drei Beiträge zum Anpinnen").click(); await dialog.waitFor();
     assert.equal(await dialog.getByLabel("Title").inputValue(), "Drei Beiträge zum Anpinnen"); await btn("Close").click();
   });

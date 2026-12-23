@@ -1,11 +1,10 @@
 import { store } from "@/lib/platform";
 import type { Reel } from "../reel/types";
-import { ideaText } from "../hooks-ideas/handoff";
+import { ideaText, toContent } from "../hooks-ideas/handoff";
 import type { Item } from "../hooks-ideas/types";
 import { copyOf } from "../templates";
 import { plain, overlayPlain } from "../reel/text";
-import type { Entry, Strategy } from "../strategy/types";
-import { GOALS } from "../options";
+import type { Entry, Pillar, Strategy } from "../strategy/types";
 import type { Project } from "../types";
 import type { RepurposeBrief, RepurposeProject, Source } from "./types";
 
@@ -29,10 +28,13 @@ const fromEntry = (e: Entry): Loaded => ({
   source: { kind: "project", name: e.title, href: `/strategy?tab=calendar&entry=${e.id}`, text: lines(e.title, e.topic !== e.title && e.topic, e.hook, e.keyMessage, e.caption) },
   brief: { topic: (e.topic || e.title).slice(0, 500), cta: e.cta.slice(0, 300) },
 });
-const fromIdea = (i: Item): Loaded => ({
-  title: i.title, goal: GOALS.includes(i.goal) ? i.goal : undefined,
-  source: { kind: "project", name: i.title, href: "/ideas/library", text: lines(i.hook !== i.title && i.hook, ideaText(i)) },
-  brief: { topic: (i.topic || i.title).slice(0, 500), language: i.language, cta: i.cta.slice(0, 300), ...(i.audience.length && { audience: i.audience.slice(0, 12) }), ...(i.tone && { tone: i.tone }) },
+/** This module's names for the audiences Hook & Ideas knows. */
+const AUDIENCE: Record<string, string> = { "Beauty Studio Owners": "Beauty studio owners", "PMU Artists": "Permanent make-up artists", "Lash & Brow Artists": "Lash and brow artists", "Nail Studios": "Nail studios", "Cosmetic Studios": "Cosmetic studios" };
+const OBJECTIVE: Record<string, string> = { Leads: "Lead Generation", Sales: "Lead Generation" };
+const fromIdea = (i: Item, pillars: Pillar[]): Loaded => ({
+  title: i.title, goal: toContent(i).goal, pillarId: pillars.find((p) => p.name === i.pillar)?.id,
+  source: { kind: "project", name: i.title, href: `/ideas/library?item=${i.id}`, text: lines(i.hook !== i.title && i.hook, ideaText(i)) },
+  brief: { topic: (i.topic || i.title).slice(0, 500), language: i.language, cta: i.cta.slice(0, 300), ...(i.audience.length && { audience: i.audience.map((a) => AUDIENCE[a] ?? a).slice(0, 12) }), ...(i.tone && { tone: i.tone }), ...(i.goal && { objective: OBJECTIVE[i.goal] ?? i.goal }) },
 });
 export function fromStrategy(s: Strategy, week = -1): Loaded {
   const w = s.weeks[week], posts = s.posts.filter((p) => week < 0 || p.week === week);
@@ -64,7 +66,7 @@ export async function loadSource(ref: string): Promise<Loaded | null> {
   if (type === "carousel") { const p = await store.get<Project>("projects", id); return p ? fromCarousel(p) : null; }
   if (type === "reel") { const r = await store.get<Reel>("reels", id); return r ? fromReel(r) : null; }
   if (type === "entry") { const e = await store.get<Entry>("entries", id); return e ? fromEntry(e) : null; }
-  if (type === "idea") { const i = await store.get<Item>("hooklab", id); return i ? fromIdea(i) : null; }
+  if (type === "idea") { const i = await store.get<Item>("hooklab", id); return i ? fromIdea(i, await store.getAll<Pillar>("pillars")) : null; }
   if (type === "strategy") { const s = await store.get<Strategy>("strategies", id); return s ? fromStrategy(s, extra === undefined ? -1 : +extra) : null; }
   if (type === "repurpose") { const p = await store.get<RepurposeProject>("repurpose", id); return p ? { title: p.title, source: p.source, brief: p.brief, pillarId: p.pillarId, goal: p.goal } : null; }
   return null;

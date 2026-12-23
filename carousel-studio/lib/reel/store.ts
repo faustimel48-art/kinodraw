@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { create } from "zustand";
 import { api, store, type StoreName } from "@/lib/platform";
-import { uid, type Extras } from "../types";
+import { linkBack } from "../strategy/handoff";
+import { uid, type Extras, type Source } from "../types";
 import { emptyScenes } from "./demo";
 import type { TaskInput, TaskName, TaskResult } from "./tasks";
 import type { Idea, Reel, ReelBrief, SavedHook } from "./types";
@@ -27,20 +28,21 @@ export function useList<S extends keyof Rows>(s: S) {
 /* ---- creating reels ---- */
 
 const EMPTY: Extras = { title: "", caption: "", altCaption: "", cta: "", hashtags: "", keywords: "", firstComment: "" };
-export async function createReel(brief: ReelBrief, r: TaskResult<"reel"> | null): Promise<Reel> {
+export async function createReel(brief: ReelBrief, r: TaskResult<"reel"> | null, from?: { source: Source; caption: string; date: string }): Promise<Reel> {
   const now = Date.now();
   const scenes = r?.scenes ?? emptyScenes(brief);
   if (!r && brief.hook) scenes[0].spoken = brief.hook;
   const reel: Reel = {
-    id: uid() + uid(), title: r?.title || brief.topic.slice(0, 80), brief, status: r ? "Script Ready" : "Idea", publishDate: "", scenes, hooks: r?.hooks ?? [],
-    extras: r?.extras ?? EMPTY, overlayStyle: "blush", done: [], hidden: [], ownTasks: [], demo: r?.demo || undefined, createdAt: now, updatedAt: now,
+    id: uid() + uid(), title: r?.title || brief.topic.slice(0, 80), brief, status: r ? "Script Ready" : "Idea", publishDate: from?.date ?? "", source: from?.source, scenes, hooks: r?.hooks ?? [],
+    extras: r?.extras ?? { ...EMPTY, caption: from?.caption ?? "" }, overlayStyle: "blush", done: [], hidden: [], ownTasks: [], demo: r?.demo || undefined, createdAt: now, updatedAt: now,
   };
   await put("reels", reel);
+  if (from) await linkBack(from.source, { reelId: reel.id }, r?.demo ? "" : reel.extras.caption);
   return reel;
 }
 export async function duplicateReel(r: Reel) {
   const now = Date.now();
-  const copy: Reel = { ...structuredClone(r), id: uid() + uid(), title: `${r.title} (copy)`, status: r.scenes.some((s) => s.spoken || s.overlay) ? "Script Ready" : "Idea", publishDate: "", done: [], createdAt: now, updatedAt: now };
+  const copy: Reel = { ...structuredClone(r), id: uid() + uid(), title: `${r.title} (copy)`, source: undefined, status: r.scenes.some((s) => s.spoken || s.overlay) ? "Script Ready" : "Idea", publishDate: "", done: [], createdAt: now, updatedAt: now };
   await put("reels", copy);
   return copy;
 }

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Download, Plus, Star, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Copy, Download, Plus, Star, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { LANGS, TONES } from "@/lib/options";
@@ -8,6 +8,7 @@ import { download } from "@/lib/reel/pdf";
 import { applyTo, editReel, flushReel, openReel, runAi, saveHooks, undoReel, useOpenReel } from "@/lib/reel/store";
 import { autoMark, fitSeconds, hasScript, overlayPlain, overlayProblem, overlayText, plain, remark, scriptText, speakSeconds, total, voiceText } from "@/lib/reel/text";
 import type { Format, Hook, OverlayStyle, Part, Reel, ReelBrief, ReelStatus, Scene } from "@/lib/reel/types";
+import { followReel, sourceWords, strategyUrl } from "@/lib/strategy/handoff";
 import { uid, type Extras, type Lang } from "@/lib/types";
 import { Confirm, Modal, Select, toast } from "../ui";
 import { Checklist } from "./Checklist";
@@ -56,10 +57,11 @@ export function ReelEditor({ id }: { id: string }) {
           <button className="btn btn-main" onClick={() => setExporting(true)}><Download size={16} />Export</button>
         </div>
         <div className="flex flex-wrap items-center gap-3 mt-3">
-          <select className="field !w-[calc(50%-6px)] md:!w-40" aria-label="Status" value={reel.status} onChange={(e) => editReel((r) => ({ ...r, status: e.target.value as ReelStatus }))}>{REEL_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
-          <label className="flex items-center gap-2 max-md:w-[calc(50%-6px)]"><span className="hint max-md:hidden">Publish on</span><input type="date" aria-label="Publish on" className="field md:!w-40" value={reel.publishDate} onChange={(e) => editReel((r) => ({ ...r, publishDate: e.target.value }))} /></label>
+          <select className="field !w-[calc(50%-6px)] md:!w-40" aria-label="Status" value={reel.status} onChange={(e) => { const status = e.target.value as ReelStatus; editReel((r) => ({ ...r, status })); followReel({ ...reel, status }); }}>{REEL_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+          <label className="flex items-center gap-2 max-md:w-[calc(50%-6px)]"><span className="hint max-md:hidden">Publish on</span><input type="date" aria-label="Publish on" className="field md:!w-40" value={reel.publishDate} onChange={(e) => { const publishDate = e.target.value; editReel((r) => ({ ...r, publishDate })); followReel({ ...reel, publishDate }); }} /></label>
           <span className="hint">{formatLabel(reel.brief.format)}, {total(reel.scenes)} s</span>
           {reel.demo && <DemoTag />}
+          {reel.source && <Link href={strategyUrl(reel.source)} className="btn md:ml-auto"><CalendarDays size={16} />{sourceWords(reel.source).edit}</Link>}
         </div>
       </header>
       <div role="tablist" aria-label="Reel" className="flex gap-1 overflow-x-auto border-b border-line mb-7 max-md:-mx-5 max-md:px-5">

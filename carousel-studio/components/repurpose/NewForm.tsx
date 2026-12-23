@@ -3,6 +3,7 @@ import { FileUp, LoaderCircle, Sparkles } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Select, toast } from "@/components/ui";
+import { markSent } from "@/lib/hooks-ideas/store";
 import { errorText, useBrand, useStatus } from "@/lib/hooks";
 import { GOALS, LANGS } from "@/lib/options";
 import { ACCEPT, readDocument } from "@/lib/repurpose/document";
@@ -76,6 +77,7 @@ function Form({ brand }: { brand: BrandKit }) {
     setBusy(true);
     try {
       const p = await createRepurpose({ title, source: { ...source, text: source.text.trim() }, brief: { ...b, audience }, formats, pillarId, goal: goal || (GOALS.includes(b.objective) ? b.objective : GOALS[0]) });
+      if (ref.startsWith("idea:")) await markSent(ref.slice(5), "repurpose");
       try { localStorage.removeItem(DRAFT); } catch { /* storage blocked */ }
       if (write) generate(p.id, formats);
       router.push(`/repurpose/p/${p.id}`);
