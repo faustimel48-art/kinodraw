@@ -101,7 +101,14 @@ export interface Brief {
   cta: string;
   customCta?: string;
   language: Lang;
+  /** From the content planner. */
+  hook?: string;
+  keyMessage?: string;
+  pillar?: string;
 }
+
+/** The calendar entry or idea something was made from. */
+export interface Source { type: "entry" | "idea"; id: string }
 
 export interface Project {
   id: string;
@@ -112,6 +119,7 @@ export interface Project {
   slides: Slide[];
   extras: Extras;
   demo?: boolean;
+  source?: Source;
   createdAt: number;
   updatedAt: number;
 }
@@ -128,6 +136,8 @@ export interface BrandKit {
   tone: string;
   language: Lang;
   logoOnCta: boolean;
+  /** Who the studio is for and what it stands for. Context for the planner's AI. */
+  positioning: string;
 }
 
 export const uid = () => crypto.randomUUID().slice(0, 8);

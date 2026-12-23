@@ -10,6 +10,9 @@ export const BriefSchema = z.object({
   cta: short,
   customCta: z.string().trim().max(300).optional(),
   language: z.enum(["de", "en"]),
+  hook: z.string().trim().max(500).optional(),
+  keyMessage: z.string().trim().max(1000).optional(),
+  pillar: z.string().trim().max(800).optional(),
 });
 export const KindSchema = z.enum(["hook", "problem", "context", "value", "cta"]);
 export const CopySchema = z.object({ kind: KindSchema, headline: z.string().max(3000), body: z.string().max(5000) });

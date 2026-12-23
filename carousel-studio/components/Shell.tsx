@@ -1,5 +1,5 @@
 "use client";
-import { FolderOpen, LayoutDashboard, LayoutTemplate, Palette, Settings, SquarePlus } from "lucide-react";
+import { CalendarDays, FolderOpen, LayoutDashboard, LayoutTemplate, Palette, Settings, SquarePlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStatus } from "@/lib/hooks";
@@ -8,6 +8,7 @@ import { Toasts } from "./ui";
 
 const NAV = [
   { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard },
+  { href: "/strategy", label: "Content Strategy", short: "Strategy", icon: CalendarDays },
   { href: "/create", label: "Create Carousel", short: "Create", icon: SquarePlus },
   { href: "/projects", label: "My Projects", short: "Projects", icon: FolderOpen },
   { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate },
@@ -26,14 +27,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Link href="/" className="hidden md:block shrink-0 px-2 mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={publicUrl("/bl-logo.png")} alt="Bylunalistudio" className="w-14 md:w-32 md:-ml-5 md:-my-4" />
-          <span className="hidden md:block font-semibold leading-tight">Carousel Studio</span>
+          <span className="hidden md:block font-semibold leading-tight">Creator OS</span>
         </Link>
-        <nav className="max-md:grid max-md:grid-cols-6 max-md:w-full flex md:flex-col gap-1 max-md:py-1.5">
+        <nav className="max-md:grid max-md:grid-cols-7 max-md:w-full flex md:flex-col gap-1 max-md:py-1.5">
           {NAV.map(({ href, label, short, icon: Icon }) => {
             const on = path === href;
             return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`flex max-md:flex-col items-center gap-1 md:gap-3 rounded-lg max-md:text-[12px] md:px-3 py-1.5 md:py-2 whitespace-nowrap ${on ? "bg-white font-semibold" : "hover:bg-white/50"}`}>
+                className={`flex max-md:flex-col items-center gap-1 md:gap-3 rounded-lg max-md:text-[11px] md:px-3 py-1.5 md:py-2 whitespace-nowrap ${on ? "bg-white font-semibold" : "hover:bg-white/50"}`}>
                 <Icon size={19} strokeWidth={1.8} /><span className="max-md:hidden">{label}</span><span className="md:hidden">{short}</span>
               </Link>
             );
